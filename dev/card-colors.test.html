@@ -118,11 +118,28 @@ try {
   check(constantSensor.shadowRoot.querySelector('.card').classList.contains('active'), 'Constant active value is applied');
   constantSensor.remove();
 
+  const themedSensor = document.createElement('sensor-state-card');
+  themedSensor.setConfig({ entity:'sensor.test', active_color:'var(--test-accent)' });
+  themedSensor.style.setProperty('--test-accent', '#123456');
+  document.body.append(themedSensor);
+  themedSensor.hass = hass;
+  const panel = themedSensor.shadowRoot.querySelector('.card');
+  const probe = panel.querySelector(':scope > span[hidden]');
+  check(accent(themedSensor) === '18,52,86', 'CSS variable supplies the primary accent');
+  check(panel.style.getPropertyValue('--accent2-rgb') === '18,52,86', 'CSS variable supplies the shared accent');
+  check(probe && panel.querySelectorAll(':scope > span[hidden]').length === 1, 'Equal accents share one color probe');
+  themedSensor.style.setProperty('--test-accent', '#abcdef');
+  themedSensor.hass = { ...hass, states:{ ...states, 'sensor.test':{ ...states['sensor.test'] } } };
+  check(accent(themedSensor) === '171,205,239', 'Theme color changes resolve on the next update');
+  check(panel.querySelector(':scope > span[hidden]') === probe, 'Theme color changes reuse the color probe');
+  themedSensor.remove();
+
+  const actions = ['tap_action','double_tap_action','hold_action'];
   const editorFields = {
-    'basic-light-card': ['entity','name','icon_on','icon_off','active_color','inactive_color'],
-    'brightness-light-card': ['entity','name','icon_on','icon_off','active_color','inactive_color'],
+    'basic-light-card': ['entity','name','icon_on','icon_off','active_color',...actions,'inactive_color'],
+    'brightness-light-card': ['entity','name','icon_on','icon_off','active_color',...actions,'inactive_color'],
     'person-picture-card': ['entity','name','battery_entity','home_color','zone_color','away_color','unknown_color'],
-    'sensor-state-card': ['entity','name','unit','active_template','icon_active','icon_inactive','subicon','active_color'],
+    'sensor-state-card': ['entity','name','unit','active_template','icon_active','icon_inactive','subicon','active_color',...actions],
     'thermostat-card': ['entity','name','temperature_step','icon_heating','icon_cooling','icon_idle','icon_off','heating_color','cooling_color','idle_color','off_color'],
     'navigation-card': ['navigation_path','name','subtitle','icon','color'],
   };
@@ -130,7 +147,7 @@ try {
     const editor = customElements.get(type).getConfigElement();
     editor.setConfig({ type:`custom:${type}` });
     const actual = editor.shadowRoot.querySelector('ha-form').schema.map(field => field.name);
-    check(JSON.stringify(actual) === JSON.stringify(expected), `${type}: simplified editor fields`);
+    check(JSON.stringify(actual) === JSON.stringify(expected), `${type}: editor fields`);
     for (const field of editor.shadowRoot.querySelector('ha-form').schema.filter(field => field.name === 'color' || field.name.endsWith('_color'))) {
       check(field.selector.template && field.selector.template.preview === undefined, `${type}: ${field.name} uses Jinja editor without broken preview`);
     }

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <rect width="640" height="360" rx="12" fill="#0d1c24"/>
+  <defs>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M20 0H0V20" stroke="#24414a" stroke-opacity=".35"/>
+    </pattern>
+    <pattern id="cleaned" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <path d="M0 0V12" stroke="#65d7c8" stroke-opacity=".1" stroke-width="4"/>
+    </pattern>
+  </defs>
+  <rect width="640" height="360" fill="url(#grid)"/>
+  <path d="M56 48H366V96H584V308H56Z" fill="#142f37" stroke="#6caaad" stroke-width="3"/>
+  <path d="M68 60H354V108H572V296H68Z" fill="url(#cleaned)"/>
+  <g stroke="#6caaad" stroke-width="3">
+    <path d="M254 48V176M254 224V308M366 96V192M414 192H584M366 192H372"/>
+  </g>
+  <g fill="#8cb4b8" font-family="system-ui,sans-serif" font-size="12" text-anchor="middle">
+    <text x="153" y="112">LIVING ROOM</text>
+    <text x="423" y="151">KITCHEN</text>
+    <text x="425" y="256">BEDROOM</text>
+  </g>
+  <g stroke="#65d7c8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M98 260H218V240H98V220H218V200H98V180H218V160H98V140H218V120H202" stroke-dasharray="4 5" opacity=".6"/>
+    <rect x="82" y="264" width="32" height="16" rx="3" fill="#25494d"/>
+    <circle cx="98" cy="256" r="12" fill="#19383d"/>
+    <path d="M94 252H102V256H94Z"/>
+  </g>
+  <g font-family="system-ui,sans-serif" font-size="11" fill="#719a9f">
+    <text x="24" y="338">DEMO FLOOR PLAN</text>
+    <text x="616" y="338" text-anchor="end">DOCKED</text>
+  </g>
+</svg>

@@ -1,5 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Glow compact layout checks</title>
 <style>body { background:#20242a; color:white; } .sample { margin:20px; }</style>
 <pre id="result">Running...</pre>
@@ -20,8 +21,23 @@ const hass = {
 };
 const checks = [];
 function check(condition, message) { if (!condition) throw new Error(message); checks.push(message); }
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function waitForStyles(root) {
+  const deadline = performance.now() + 4000;
+  while (root.querySelector('[data-glow-style-guard]') && performance.now() < deadline) {
+    await new Promise(requestAnimationFrame);
+  }
+  check(!root.querySelector('[data-glow-style-guard]') &&
+    (root.adoptedStyleSheets?.length || root.querySelector('link[data-glow-styles]')?.sheet),
+  'Card stylesheet attached');
+}
+function updateEntity(card, entity, changes) {
+  const previous = card.hass;
+  const updated = { ...previous.states[entity], ...changes };
+  card.hass = { ...previous, states:{ ...previous.states, [entity]:updated } };
+}
 try {
-  for (const width of [150, 180, 200, 201, 245, 260, 400]) {
+  for (const width of [150, 180, 200, 201, 245, 260, 400, 520]) {
     for (const type of ['basic-light-card', 'brightness-light-card', 'sensor-state-card', 'person-picture-card', 'navigation-card', 'thermostat-card']) {
       const card = document.createElement(type);
       card.className = 'sample';
@@ -29,15 +45,13 @@ try {
       card.setConfig({ name:'A very long card title that must truncate with an ellipsis', subtitle:'Secondary description should not crowd compact cards', navigation_path:'#native', entity: type.startsWith('person') ? 'person.test' : type.startsWith('sensor') ? 'sensor.test' : type.startsWith('thermostat') ? 'climate.test' : 'light.test', ...(type.startsWith('person') ? { battery_entity:'sensor.battery' } : {}), ...(type.startsWith('sensor') ? { subicon:'mdi:chart-line' } : {}) });
       card.hass = hass;
       document.body.append(card);
-      await Promise.all([...card.shadowRoot.querySelectorAll('link')].map(link => link.sheet ? Promise.resolve() : new Promise(resolve => { link.onload = resolve; link.onerror = resolve; })));
-      await new Promise(resolve => setTimeout(resolve, 50));
       const root = card.shadowRoot;
+      await waitForStyles(root);
       const label = root.querySelector('.name, .sensor-label');
       const labelStyle = getComputedStyle(label);
       check(labelStyle.whiteSpace === 'nowrap' && labelStyle.textOverflow === 'ellipsis' && labelStyle.overflow === 'hidden', `${width}: ${type} truncates text on one line`);
-      check(new URL(root.querySelector('link').href).searchParams.get('dev') === 'layout-test', `${width}: ${type} stylesheet has current revision`);
       if (innerWidth <= 600) {
-        const expectedSidePadding = 6;
+        const expectedSidePadding = width <= 200 ? 4 : 6;
         const cardStyle = getComputedStyle(root.querySelector('.card'));
         check(parseFloat(cardStyle.paddingLeft) === expectedSidePadding && parseFloat(cardStyle.paddingRight) === expectedSidePadding, `${width}: ${type} uses compact mobile side padding`);
       }
@@ -48,18 +62,14 @@ try {
         check(Math.abs(secondLine.top - firstLine.bottom - 2) < .5, `${width}: ${type} uses the shared headline gap`);
       }
       if (type === 'sensor-state-card') {
-        check(parseFloat(labelStyle.fontSize) === 12, `${width}: sensor headline uses subtext size`);
-        check(parseFloat(getComputedStyle(root.querySelector('.value')).fontSize) === 14, `${width}: sensor reading uses normal headline size`);
+        check(parseFloat(labelStyle.fontSize) === 14, `${width}: sensor entity name uses supporting-text size`);
+        check(parseFloat(getComputedStyle(root.querySelector('.value')).fontSize) === 17, `${width}: sensor reading uses headline size`);
         check([...root.querySelectorAll('.info-button > ha-icon, .info-button .compact-action ha-icon')].every(icon => icon.icon === 'mdi:chart-line'), `${width}: sensor custom subicon is used everywhere`);
         if (width === 150) {
-          hass.states['sensor.test'].state = '21.236';
-          card.hass = hass;
+          updateEntity(card, 'sensor.test', { state:'21.236' });
           check(root.querySelector('.value').textContent === '21.24', 'sensor rounds numeric values to two decimals');
-          hass.states['sensor.test'].state = 'eco';
-          card.hass = hass;
+          updateEntity(card, 'sensor.test', { state:'eco' });
           check(root.querySelector('.value').textContent === 'Eco translated', 'sensor formats translated nonnumeric states through Home Assistant');
-          hass.states['sensor.test'].state = '21';
-          card.hass = hass;
         }
       }
       if (type === 'thermostat-card') {
@@ -67,15 +77,19 @@ try {
         check(parseFloat(getComputedStyle(root.querySelector('.target')).fontSize) === expectedTargetSize, `${width}: thermostat target text responds to width`);
         check(Math.abs(root.querySelector('.temp-button').getBoundingClientRect().height - 36) < 1, `${width}: thermostat button height stays fixed`);
         const targetBox = root.querySelector('.target-display').getBoundingClientRect();
-        const targetText = root.querySelector('.target').getBoundingClientRect();
+        const target = root.querySelector('.target');
+        const targetText = target.getBoundingClientRect();
+        const targetStyle = getComputedStyle(target);
+        const targetCenter = (targetText.top - parseFloat(targetStyle.marginTop) + targetText.bottom + parseFloat(targetStyle.marginBottom)) / 2;
         const downButton = root.querySelector('.temp-down').getBoundingClientRect();
         const upButton = root.querySelector('.temp-up').getBoundingClientRect();
         check(Math.abs(targetBox.height - 36) < 1, `${width}: thermostat temperature box height stays fixed`);
-        check(Math.abs((targetText.top + targetText.bottom) / 2 - (targetBox.top + targetBox.bottom) / 2) < .5, `${width}: thermostat temperature remains vertically centered`);
+        check(Math.abs(targetCenter - (targetBox.top + targetBox.bottom) / 2) < .5, `${width}: thermostat temperature remains vertically centered`);
         check(Math.abs(targetBox.left - downButton.right - 3) < .5 && Math.abs(upButton.left - targetBox.right - 3) < .5, `${width}: thermostat controls use compact equal gaps`);
         check(getComputedStyle(root.querySelector('.target-display')).paddingLeft === '4px' && getComputedStyle(root.querySelector('.target-display')).paddingRight === '4px', `${width}: thermostat temperature box uses compact side padding`);
         check(getComputedStyle(root.querySelector('.target-display')).columnGap === '3px', `${width}: thermostat value and unit use a compact gap`);
         check(root.querySelector('.thermostat-controls').scrollWidth <= root.querySelector('.thermostat-controls').clientWidth, `${width}: thermostat controls contract without horizontal overflow`);
+        card.remove();
         continue;
       }
       if (type === 'brightness-light-card') {
@@ -83,13 +97,26 @@ try {
         const dimmerBounds = root.querySelector('.card').getBoundingClientRect();
         const dimmerIcon = root.querySelector('.icon-shell').getBoundingClientRect();
         const sliderBounds = root.querySelector('.slider-row').getBoundingClientRect();
-        check(Math.abs(dimmerBounds.height - 120) < 1, `${width}: dimmer keeps stable height`);
+        check(Math.abs(dimmerBounds.height - 124) < 1, `${width}: dimmer keeps two-row height`);
         check(getComputedStyle(root.querySelector('.card')).gridTemplateColumns.split(' ').length === 2, `${width}: dimmer keeps two-column layout`);
-        check(Math.abs((dimmerIcon.top - dimmerBounds.top) - (dimmerBounds.bottom - sliderBounds.bottom)) < 1, `${width}: dimmer has symmetrical top and bottom spacing`);
+        check(dimmerIcon.bottom < sliderBounds.top && Math.abs(dimmerBounds.bottom - sliderBounds.bottom) < 1,
+          `${width}: dimmer slider sits below the header at the bottom edge`);
         const count = calls.length;
         root.querySelector('.card').click();
         check(calls.length === count + 1, `${width}: dimmer card still toggles`);
-        check(!root.querySelector('input[type=range]').disabled, `${width}: dimmer slider remains enabled`);
+        const slider = root.querySelector('input[type=range]');
+        check(!slider.disabled, `${width}: dimmer slider remains enabled`);
+        const tooltip = root.querySelector('.slider-tooltip');
+        tooltip.style.transition = 'none';
+        for (const value of [0, 100]) {
+          slider.value = value;
+          slider.dispatchEvent(new Event('input'));
+          const bounds = tooltip.getBoundingClientRect();
+          check(getComputedStyle(tooltip).opacity === '1' && tooltip.textContent === `${value}%` &&
+            bounds.width > 0 && bounds.left >= dimmerBounds.left && bounds.right <= dimmerBounds.right,
+          `${width}: dimmer shows a fully visible ${value}% tooltip`);
+        }
+        card.remove();
         continue;
       }
       if (type.startsWith('person')) {
@@ -97,12 +124,10 @@ try {
         const avatar = root.querySelector('.avatar').getBoundingClientRect();
         check(badge.right >= avatar.right + 3 && badge.right <= avatar.right + 7, `${width}: person location badge uses state badge horizontal offset`);
         check(badge.top <= avatar.top - 2 && badge.top >= avatar.top - 5, `${width}: person location badge uses state badge edge offset`);
-        check(root.querySelector('.badge ha-icon').getAttribute('icon') === 'mdi:briefcase', `${width}: person uses current zone icon`);
+        check(root.querySelector('.badge ha-icon').icon === 'mdi:briefcase', `${width}: person uses current zone icon`);
         check([...root.querySelectorAll('.battery-icon')].every(icon => icon.icon === 'mdi:battery-charging-70'), `${width}: person uses battery entity icon`);
-        hass.states['sensor.battery'].attributes.icon = 'mdi:battery-70';
-        card.hass = hass;
+        updateEntity(card, 'sensor.battery', { attributes:{ ...hass.states['sensor.battery'].attributes, icon:'mdi:battery-70' } });
         check([...root.querySelectorAll('.battery-icon')].every(icon => icon.icon === 'mdi:battery-70'), `${width}: person follows updated battery entity icon`);
-        hass.states['sensor.battery'].attributes.icon = 'mdi:battery-charging-70';
         card.hass = hass;
         if (width <= 200) {
           const batteryBadge = root.querySelector('.battery-status').getBoundingClientRect();
@@ -123,8 +148,8 @@ try {
         activeCard.classList.remove('active');
         check((getComputedStyle(visibleBadge).boxShadow.match(/rgba?\(/g) || []).length === 2, `${width}: ${type} inactive subicon has only neutral shadows`);
         check(getComputedStyle(visibleBadge.querySelector('ha-icon')).filter === 'none', `${width}: ${type} inactive subicon icon has no glow`);
-        const mainIcon = root.querySelector('.portrait, .fallback, .icon-shell');
-        check(getComputedStyle(visibleBadge).borderColor === getComputedStyle(mainIcon).borderColor, `${width}: ${type} inactive subicon matches main icon border`);
+        const iconFrame = root.querySelector('.icon-shell, .avatar');
+        check(getComputedStyle(iconFrame, '::before').maskImage !== 'none', `${width}: ${type} keeps its octagonal icon outline`);
         activeCard.classList.toggle('active', wasActive);
       }
       const button = root.querySelector('.icon-control > button, .icon-control > .nav-action');
@@ -167,7 +192,7 @@ try {
       // Exercise the same mounted card growing and shrinking, as in HA's editor.
       for (const resizedWidth of [245, 180]) {
         card.style.width = `${resizedWidth}px`;
-        await new Promise(resolve => setTimeout(resolve, 30));
+        await new Promise(requestAnimationFrame);
         const action = button.getBoundingClientRect();
         const anchor = root.querySelector('.icon-shell, .avatar').getBoundingClientRect();
         const cardBounds = root.querySelector('.card').getBoundingClientRect();
@@ -182,8 +207,61 @@ try {
         card.hass = hass;
         check(getComputedStyle(root.querySelector('.battery-status')).display === 'none', `${width}: unconfigured battery stays hidden`);
       }
+      card.remove();
     }
   }
+  check(performance.getEntriesByType('resource').some(({ name }) => {
+    const url = new URL(name);
+    return url.pathname.endsWith('/glow-card.css') && url.searchParams.get('dev') === 'layout-test';
+  }), 'The stylesheet request carries the development revision');
+
+  for (const width of [200, 245]) {
+    const vacuum = document.createElement('vacuum-card');
+    vacuum.style.width = `${width}px`;
+    vacuum.setConfig({ entity:'vacuum.test', filter_entity:'sensor.filter', image:'/unused-test-image.svg' });
+    vacuum.hass = {
+      states:{ 'vacuum.test':{ state:'docked' }, 'sensor.filter':{ state:'75' } },
+    };
+    document.body.append(vacuum);
+    const root = vacuum.shadowRoot;
+    await waitForStyles(root);
+    const panel = root.querySelector('.card');
+    const geometry = () => {
+      const { gridTemplateColumns, columnGap, paddingInline } = getComputedStyle(panel);
+      return [gridTemplateColumns, columnGap, paddingInline].join('/');
+    };
+    const dockedLayout = geometry();
+    const filter = root.querySelector('.vacuum-indicator');
+    filter.focus({ preventScroll:true });
+    updateEntity(vacuum, 'vacuum.test', { state:'cleaning' });
+    check(panel.classList.contains('active') && geometry() === dockedLayout,
+      `${width}: vacuum keeps its compact layout when it starts cleaning`);
+    check(root.activeElement === filter && root.querySelector('.vacuum-indicator') === filter,
+      `${width}: vacuum state changes preserve indicator identity and focus`);
+    updateEntity(vacuum, 'sensor.filter', { state:'0' });
+    check(root.activeElement === filter && filter.classList.contains('reset-required'),
+      `${width}: focused vacuum indicator updates its warning state`);
+    vacuum.remove();
+  }
+
+  const thermostat = document.createElement('thermostat-card');
+  const climate = hass.states['climate.test'];
+  thermostat.setConfig({ entity:'climate.test' });
+  thermostat.hass = {
+    ...hass,
+    states:{ ...hass.states, 'climate.other':{ ...climate, attributes:{ ...climate.attributes, temperature:25 } } },
+  };
+  document.body.append(thermostat);
+  await waitForStyles(thermostat.shadowRoot);
+  const callsBeforeAdjustment = calls.length;
+  thermostat.shadowRoot.querySelector('.temp-up').click();
+  check(thermostat.shadowRoot.querySelector('.target').textContent === '22.5', 'Thermostat previews the adjustment');
+  thermostat.setConfig({ entity:'climate.other' });
+  check(thermostat.shadowRoot.querySelector('.target').textContent === '25.0', 'Changing entities clears the pending setpoint');
+  await wait(2100);
+  check(calls.length === callsBeforeAdjustment, 'The old setpoint is never sent to the new thermostat');
+  thermostat.remove();
+
   document.querySelector('#result').textContent = `PASS: ${checks.length} checks`;
 } catch (error) {
   document.querySelector('#result').textContent = `FAIL: ${error.message}\n${checks.join('\n')}`;

@@ -448,575 +448,132 @@
 }
 
 /* reference-brightness-light-card */
-/*
-           * v19: same visual height as the other non-thermostat cards.
-           * The icon spans the two desktop rows so the slider no longer forces
-           * the entire card to become taller than a normal light/person/sensor.
-           */
-          :host(:is(reference-brightness-light-card, brightness-light-card)) .card {
-            --accent-rgb:255,190,57;
-            --accent2-rgb:111,142,204;
+:host(:is(reference-brightness-light-card, brightness-light-card)) .card.grid-2-row {
+  --accent2-rgb:111,142,204;
+  grid-template-columns:52px minmax(0,1fr) !important;
+  grid-template-rows:52px 18px !important;
+  row-gap:16px !important;
+  align-content:center !important;
+  padding-inline:11px !important;
+}
 
-            --dim-a1:.18;
-            --dim-a2:.14;
-            --dim-a3:.085;
-            --dim-a4:.040;
-            --dim-radial:.17;
-            --dim-before:.58;
+:host(:is(reference-brightness-light-card, brightness-light-card)) .card > .icon-shell {
+  grid-column:1;
+  grid-row:1;
+  justify-self:center;
+}
 
-            --dim-edge1:.98;
-            --dim-edge2:.78;
-            --dim-edge3:.80;
-            --dim-edge-glow1:.72;
-            --dim-edge-glow2:.28;
+:host(:is(reference-brightness-light-card, brightness-light-card)) .card > .content {
+  grid-column:2;
+  grid-row:1;
+}
 
-            --dim-icon-border:.62;
-            --dim-icon-core:.25;
-            --dim-icon-core2:.095;
-            --dim-icon-glow1:.34;
-            --dim-icon-glow2:.13;
-            --dim-icon-filter:.55;
+@container (max-width:430px) {
+  :host(:is(reference-brightness-light-card, brightness-light-card)) .content .name {
+    line-height:1.08;
+    letter-spacing:-.1px;
+  }
+}
 
-            --dim-card-glow1:.28;
-            --dim-card-glow2:.14;
+.slider-row {
+  position:absolute;
+  inset:auto -1px -1px;
+  z-index:8;
+}
 
-            height:150px;
-            min-height:150px;
-            max-height:150px;
-            grid-template-columns:82px minmax(0,1fr);
-            grid-template-rows:1fr;
-            column-gap:22px;
-            row-gap:0;
-            padding:18px 24px 48px;
-            background:
-              linear-gradient(135deg,rgba(255,255,255,.08),rgba(255,255,255,.015) 28%,transparent 44%),
-              radial-gradient(116% 140% at -10% 30%,rgba(var(--accent-rgb),.10),transparent 66%),
-              radial-gradient(82% 105% at 110% -8%,rgba(103,133,190,.08),transparent 54%),
-              linear-gradient(133deg,#2b2b2c 0%,#21252a 47%,#131a22 100%);
-          }
+.power-only .slider-row { display:none; }
 
-          :host(:is(reference-brightness-light-card, brightness-light-card)) .icon-shell {
-            grid-column:1;
-            grid-row:1;
-            align-self:center;
-          }
+.slider-wrap {
+  position:relative;
+  height:28px;
+  touch-action:pan-y pinch-zoom;
+  cursor:pointer;
+}
 
-          :host(:is(reference-brightness-light-card, brightness-light-card)) .content {
-            grid-column:2;
-            grid-row:1;
-            align-self:center;
-          }
+.slider-wrap input[type=range] {
+  width:100%;
+  height:100%;
+  padding:0;
+  border:0;
+  margin:0;
+  opacity:0;
+  pointer-events:none;
+}
 
-          /*
-           * Brightness now controls the strength of the card illumination.
-           * The RGB accent itself stays the configured color; only its visual
-           * intensity fades down with the brightness percentage.
-           */
-          :host(:is(reference-brightness-light-card, brightness-light-card)) .light-card.active {
-            background:
-              linear-gradient(135deg,rgba(255,255,255,.115),rgba(255,255,255,.032) 25%,transparent 43%),
-              linear-gradient(
-                90deg,
-                rgba(var(--accent-rgb),var(--dim-a1)) 0%,
-                rgba(var(--accent-rgb),var(--dim-a2)) 28%,
-                rgba(var(--accent-rgb),var(--dim-a3)) 55%,
-                rgba(var(--accent-rgb),var(--dim-a4)) 78%,
-                rgba(var(--accent-rgb),.010) 94%,
-                transparent 100%
-              ),
-              radial-gradient(
-                138% 172% at -16% 48%,
-                rgba(var(--accent-rgb),var(--dim-radial)),
-                transparent 76%
-              ),
-              radial-gradient(
-                94% 122% at 106% 2%,
-                rgba(var(--accent-rgb),.035),
-                transparent 66%
-              ),
-              linear-gradient(
-                133deg,
-                rgba(49,45,38,.94) 0%,
-                rgba(38,38,37,.95) 49%,
-                rgba(18,24,31,.97) 100%
-              ) !important;
-          }
+.slider-wrap .track {
+  position:absolute;
+  inset:auto 0 0;
+  height:8px;
+  background:linear-gradient(180deg,#2d333b,#252b33);
+  box-shadow:inset 0 2px 4px rgba(0,0,0,.44),inset 0 1px 0 rgba(255,255,255,.04);
+}
 
-          :host(:is(reference-brightness-light-card, brightness-light-card)) .light-card.active::before {
-            opacity:var(--dim-before);
-          }
+.slider-wrap .track::before {
+  content:'';
+  position:absolute;
+  inset:0 auto 0 0;
+  width:var(--fill,0%);
+  background:linear-gradient(90deg,rgb(var(--accent-rgb)),rgba(var(--accent-rgb),.78));
+  box-shadow:0 0 6px rgba(var(--accent-rgb),.86),0 0 16px rgba(var(--accent-rgb),.36),inset 0 1px 0 rgba(255,255,255,.36);
+}
 
-          :host(:is(reference-brightness-light-card, brightness-light-card)) .light-card.active::after {
-            background:linear-gradient(
-              108deg,
-              rgba(var(--accent-rgb),var(--dim-edge1)) 0%,
-              rgba(var(--accent-rgb),var(--dim-edge2)) 27%,
-              rgba(255,255,255,.20) 55%,
-              rgba(var(--accent-rgb),var(--dim-edge3)) 100%
-            );
-            filter:
-              drop-shadow(0 0 2px rgba(var(--accent-rgb),var(--dim-edge-glow1)))
-              drop-shadow(0 0 7px rgba(var(--accent-rgb),var(--dim-edge-glow2)));
-          }
+.light-card:not(.active) .track {
+  background:linear-gradient(180deg,#252b32,#1c2229);
+  box-shadow:inset 0 2px 4px rgba(0,0,0,.50),inset 0 1px 0 rgba(255,255,255,.025);
+}
 
-          :host(:is(reference-brightness-light-card, brightness-light-card)) .light-card.active.glow {
-            box-shadow:
-              inset 0 1px 0 rgba(255,255,255,.18),
-              inset 0 -1px 0 rgba(0,0,0,.46),
-              inset 18px 0 48px rgba(var(--accent-rgb),.020),
-              0 0 12px rgba(var(--accent-rgb),var(--dim-card-glow1)),
-              0 0 28px rgba(var(--accent-rgb),var(--dim-card-glow2)),
-              0 12px 28px rgba(0,0,0,.42);
-          }
+.light-card:not(.active) .track::before {
+  background:#687482;
+  box-shadow:none;
+}
 
-          :host(:is(reference-brightness-light-card, brightness-light-card)) .light-card.active .icon-shell {
-            color:rgb(var(--accent-rgb));
-            border-color:rgba(var(--accent-rgb),var(--dim-icon-border));
-            background:
-              radial-gradient(
-                circle at 31% 23%,
-                rgba(255,255,255,.22),
-                rgba(255,255,255,.06) 25%,
-                transparent 43%
-              ),
-              radial-gradient(
-                circle at 50% 58%,
-                rgba(var(--accent-rgb),var(--dim-icon-core)),
-                rgba(var(--accent-rgb),var(--dim-icon-core2)) 50%,
-                transparent 74%
-              ),
-              linear-gradient(145deg,#403728,#282b2d 67%,#171e25);
-            box-shadow:
-              inset 0 1px 0 rgba(255,255,255,.18),
-              0 0 0 1px rgba(var(--accent-rgb),.10),
-              0 0 15px rgba(var(--accent-rgb),var(--dim-icon-glow1)),
-              0 0 28px rgba(var(--accent-rgb),var(--dim-icon-glow2)),
-              0 7px 18px rgba(0,0,0,.30);
-          }
+.slider-row:has(input:focus-visible) .track {
+  outline:2px solid rgb(var(--accent-rgb));
+  outline-offset:-2px;
+}
 
-          :host(:is(reference-brightness-light-card, brightness-light-card)) .light-card.active .icon-shell ha-icon {
-            filter:
-              drop-shadow(0 1px 2px rgba(0,0,0,.42))
-              drop-shadow(0 0 9px rgba(var(--accent-rgb),var(--dim-icon-filter)));
-          }
+.slider-tooltip {
+  --tooltip-width:44px;
+  position:absolute;
+  left:clamp(calc(var(--tooltip-width) / 2),var(--fill,0%),calc(100% - var(--tooltip-width) / 2));
+  bottom:19px;
+  width:var(--tooltip-width);
+  padding:4px 6px;
+  border:1px solid rgba(var(--accent-rgb),.52);
+  border-radius:8px;
+  background:
+    linear-gradient(145deg,rgba(var(--accent-rgb),.14),rgba(255,255,255,.035)),
+    rgba(19,24,30,.96);
+  color:#f8fafc;
+  font-size:10px;
+  line-height:1;
+  font-weight:760;
+  text-align:center;
+  font-variant-numeric:tabular-nums;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 0 10px rgba(var(--accent-rgb),.24),0 4px 10px rgba(0,0,0,.34);
+  pointer-events:none;
+  opacity:0;
+  transform:translateX(-50%);
+  transition:opacity .10s linear;
+}
 
-          @media (hover:hover) {
-            :host(:is(reference-brightness-light-card, brightness-light-card)) .light-card.active:hover {
-              box-shadow:
-                inset 0 1px 0 rgba(255,255,255,.20),
-                inset 18px 0 50px rgba(var(--accent-rgb),.025),
-                0 0 16px rgba(var(--accent-rgb),var(--dim-card-glow1)),
-                0 0 34px rgba(var(--accent-rgb),var(--dim-card-glow2)),
-                0 16px 31px rgba(0,0,0,.45);
-            }
-          }
+.slider-tooltip::after {
+  content:'';
+  position:absolute;
+  left:50%;
+  top:100%;
+  width:7px;
+  height:7px;
+  border-radius:2px 0 0 0;
+  border-right:1px solid rgba(var(--accent-rgb),.40);
+  border-bottom:1px solid rgba(var(--accent-rgb),.40);
+  background:
+    linear-gradient(145deg,rgba(var(--accent-rgb),.14),rgba(255,255,255,.035)),
+    rgba(19,24,30,.96);
+  transform:translate(-50%,-4px) rotate(45deg);
+}
 
-          :host(:is(reference-brightness-light-card, brightness-light-card)) .slider-row {
-            position:absolute;
-            z-index:7;
-            left:24px;
-            right:24px;
-            bottom:15px;
-            width:auto;
-            min-width:0;
-            display:block;
-            height:32px;
-          }
-
-          :host(:is(reference-brightness-light-card, brightness-light-card)) .slider-wrap {
-            position:relative;
-            width:100%;
-            min-width:0;
-            height:32px;
-            display:flex;
-            align-items:center;
-            touch-action:pan-y pinch-zoom;
-            cursor:pointer;
-          }
-
-          :host(:is(reference-brightness-light-card, brightness-light-card)) .track {
-            position:absolute;
-            left:1px;
-            right:1px;
-            height:9px;
-            border-radius:999px;
-            overflow:visible;
-            background:linear-gradient(180deg,#2d333b,#252b33);
-            box-shadow:
-              inset 0 2px 4px rgba(0,0,0,.44),
-              inset 0 1px 0 rgba(255,255,255,.04);
-          }
-
-          :host(:is(reference-brightness-light-card, brightness-light-card)) .track::before {
-            content:'';
-            position:absolute;
-            inset:0 auto 0 0;
-            width:var(--fill,0%);
-            border-radius:inherit;
-            background:linear-gradient(
-              90deg,
-              rgb(var(--accent-rgb)),
-              rgba(var(--accent-rgb),.78)
-            );
-            box-shadow:
-              0 0 6px rgba(var(--accent-rgb),.86),
-              0 0 16px rgba(var(--accent-rgb),.36),
-              inset 0 1px 0 rgba(255,255,255,.36);
-          }
-
-          :host(:is(reference-brightness-light-card, brightness-light-card)) input[type=range] {
-            position:relative;
-            z-index:3;
-            width:100%;
-            min-width:0;
-            height:32px;
-            margin:0;
-            appearance:none;
-            -webkit-appearance:none;
-            background:transparent;
-            cursor:pointer;
-            pointer-events:none;
-          }
-
-          :host(:is(reference-brightness-light-card, brightness-light-card)) input[type=range]::-webkit-slider-runnable-track {
-            height:9px;
-            background:transparent;
-          }
-
-          :host(:is(reference-brightness-light-card, brightness-light-card)) input[type=range]::-moz-range-track {
-            height:9px;
-            background:transparent;
-          }
-
-          :host(:is(reference-brightness-light-card, brightness-light-card)) input[type=range]::-webkit-slider-thumb {
-            appearance:none;
-            -webkit-appearance:none;
-            width:28px;
-            height:28px;
-            margin-top:-9.5px;
-            border:3px solid rgb(var(--accent-rgb));
-            border-radius:50%;
-            background:radial-gradient(
-              circle at 34% 28%,
-              #fff,
-              #eef2f6 58%,
-              #d1d9e1
-            );
-            box-shadow:
-              0 0 0 1px rgba(255,255,255,.30),
-              0 0 8px rgba(255,255,255,.52),
-              0 0 16px rgba(var(--accent-rgb),.68),
-              0 5px 9px rgba(0,0,0,.42);
-          }
-
-          :host(:is(reference-brightness-light-card, brightness-light-card)) input[type=range]::-moz-range-thumb {
-            width:24px;
-            height:24px;
-            border:3px solid rgb(var(--accent-rgb));
-            border-radius:50%;
-            background:radial-gradient(
-              circle at 34% 28%,
-              #fff,
-              #eef2f6 58%,
-              #d1d9e1
-            );
-            box-shadow:
-              0 0 8px rgba(255,255,255,.52),
-              0 0 16px rgba(var(--accent-rgb),.68),
-              0 5px 9px rgba(0,0,0,.42);
-          }
-
-          :host(:is(reference-brightness-light-card, brightness-light-card)) input[type=range]:disabled {
-            opacity:.35;
-            cursor:default;
-          }
-
-          :host(:is(reference-brightness-light-card, brightness-light-card)) input[type=range]:focus-visible { outline:none; }
-
-          :host(:is(reference-brightness-light-card, brightness-light-card)) .percent {
-            position:absolute;
-            right:0;
-            bottom:36px;
-            min-width:64px;
-            padding:8px 7px;
-            border:1px solid rgba(var(--accent-rgb),.55);
-            border-radius:11px;
-            background:
-              linear-gradient(
-                145deg,
-                rgba(var(--accent-rgb),.11),
-                rgba(255,255,255,.025)
-              ),
-              #25272a;
-            color:rgb(var(--accent-rgb));
-            font-size:14px;
-            font-weight:760;
-            line-height:1;
-            text-align:center;
-            font-variant-numeric:tabular-nums;
-            box-shadow:
-              inset 0 1px 0 rgba(255,255,255,.10),
-              0 0 11px rgba(var(--accent-rgb),.15),
-              0 4px 10px rgba(0,0,0,.25);
-          }
-
-          /*
-           * The tooltip is only enabled by the phone container query below.
-           * On desktop/tablet the permanent percentage badge is retained.
-           */
-          :host(:is(reference-brightness-light-card, brightness-light-card)) .slider-tooltip {
-            display:none;
-          }
-
-          :host(:is(reference-brightness-light-card, brightness-light-card)) .light-card:not(.active) .track {
-            background:linear-gradient(180deg,#252b32,#1c2229);
-            box-shadow:
-              inset 0 2px 4px rgba(0,0,0,.50),
-              inset 0 1px 0 rgba(255,255,255,.025);
-          }
-
-          :host(:is(reference-brightness-light-card, brightness-light-card)) .light-card:not(.active) .track::before {
-            background:#687482;
-            box-shadow:none;
-          }
-
-          :host(:is(reference-brightness-light-card, brightness-light-card)) .light-card:not(.active) input[type=range]::-webkit-slider-thumb {
-            border-color:#7b8794;
-            box-shadow:
-              0 0 0 1px rgba(255,255,255,.12),
-              0 4px 8px rgba(0,0,0,.40);
-          }
-
-          :host(:is(reference-brightness-light-card, brightness-light-card)) .light-card:not(.active) input[type=range]::-moz-range-thumb {
-            border-color:#7b8794;
-            box-shadow:0 4px 8px rgba(0,0,0,.40);
-          }
-
-          :host(:is(reference-brightness-light-card, brightness-light-card)) .light-card:not(.active) .percent {
-            border-color:rgba(135,149,166,.27);
-            background:
-              linear-gradient(
-                145deg,
-                rgba(255,255,255,.035),
-                rgba(255,255,255,.008)
-              ),
-              #1b2026;
-            color:#8994a1;
-            box-shadow:
-              inset 0 1px 0 rgba(255,255,255,.055),
-              0 4px 9px rgba(0,0,0,.24);
-          }
-          :host(:is(reference-brightness-light-card, brightness-light-card)) .power-only .slider-row { display:none; }
-
-          /* Slider interaction feedback. */
-
-          /*
-           * Compact phone mode:
-           * - same 78px baseline height as the other non-thermostat cards
-           * - no permanent percentage badge
-           * - slider gets the entire card width
-           * - percentage appears only as a floating tooltip while dragging
-           */
-          @container (max-width:430px) {
-            /*
-             * Dimmable cards need a little more vertical room than the
-             * one-action cards because the slider is a second control row.
-             * 94px keeps the phone layout compact without crushing the text.
-             */
-            :host(:is(reference-brightness-light-card, brightness-light-card)) .card {
-              height:94px;
-              min-height:94px;
-              max-height:94px;
-              grid-template-columns:50px minmax(0,1fr);
-              grid-template-rows:1fr;
-              column-gap:10px;
-              row-gap:0;
-              padding:10px 12px 27px;
-              border-radius:18px;
-            }
-
-            :host(:is(reference-brightness-light-card, brightness-light-card)) .icon-shell {
-              grid-column:1;
-              grid-row:1;
-              align-self:center;
-              justify-self:center;
-              width:46px;
-              height:46px;
-            }
-
-            :host(:is(reference-brightness-light-card, brightness-light-card)) .icon-shell ha-icon {
-              --mdc-icon-size:24px;
-              width:24px;
-              height:24px;
-            }
-
-            :host(:is(reference-brightness-light-card, brightness-light-card)) .content {
-              grid-column:2;
-              grid-row:1;
-              align-self:center;
-              min-height:0;
-              padding-bottom:0;
-            }
-
-            :host(:is(reference-brightness-light-card, brightness-light-card)) .content .name {
-              font-size:14.5px;
-              line-height:1.08;
-              letter-spacing:-.10px;
-            }
-
-            :host(:is(reference-brightness-light-card, brightness-light-card)) .content .state {
-              margin-top:2px;
-              font-size:11.5px;
-              line-height:1.08;
-            }
-
-            :host(:is(reference-brightness-light-card, brightness-light-card)) .content .subtext {
-              margin-top:2px;
-              font-size:10px;
-              line-height:1.05;
-            }
-
-            :host(reference-brightness-light-card) .name,
-:host(reference-brightness-light-card) .state,
-:host(reference-brightness-light-card) .subtext,
-:host(brightness-light-card) .name,
-:host(brightness-light-card) .state,
-:host(brightness-light-card) .subtext {
-              white-space:nowrap;
-              overflow:hidden;
-              text-overflow:ellipsis;
-            }
-
-            /*
-             * Match the target layout: the slider begins at the text column,
-             * not underneath the icon, and runs to the right card padding.
-             */
-            :host(:is(reference-brightness-light-card, brightness-light-card)) .slider-row {
-              position:absolute;
-              z-index:8;
-              left:12px;
-              right:12px;
-              bottom:8px;
-              width:auto;
-              min-width:0;
-              display:block;
-              height:18px;
-            }
-
-            :host(:is(reference-brightness-light-card, brightness-light-card)) .slider-wrap {
-              position:relative;
-              width:100%;
-              min-width:0;
-              height:18px;
-              display:flex;
-              align-items:center;
-            }
-
-            :host(:is(reference-brightness-light-card, brightness-light-card)) .track {
-              left:0;
-              right:0;
-              height:5px;
-            }
-
-            :host(:is(reference-brightness-light-card, brightness-light-card)) input[type=range] {
-              width:100%;
-              min-width:0;
-              height:18px;
-            }
-
-            :host(:is(reference-brightness-light-card, brightness-light-card)) input[type=range]::-webkit-slider-runnable-track {
-              height:5px;
-            }
-
-            :host(:is(reference-brightness-light-card, brightness-light-card)) input[type=range]::-moz-range-track {
-              height:5px;
-            }
-
-            :host(:is(reference-brightness-light-card, brightness-light-card)) input[type=range]::-webkit-slider-thumb {
-              width:18px;
-              height:18px;
-              margin-top:-6.5px;
-              border-width:2px;
-              transform:none !important;
-              transition:none !important;
-            }
-
-            :host(:is(reference-brightness-light-card, brightness-light-card)) input[type=range]::-moz-range-thumb {
-              width:18px;
-              height:18px;
-              border-width:2px;
-              transform:none !important;
-              transition:none !important;
-            }
-
-            :host(:is(reference-brightness-light-card, brightness-light-card)) .percent {
-              display:none;
-            }
-
-            :host(:is(reference-brightness-light-card, brightness-light-card)) .slider-tooltip {
-              position:absolute;
-              z-index:12;
-              display:block;
-              left:var(--tooltip-left,50%);
-              bottom:19px;
-              min-width:40px;
-              padding:4px 6px;
-              border:1px solid rgba(var(--accent-rgb),.52);
-              border-radius:8px;
-              background:
-                linear-gradient(
-                  145deg,
-                  rgba(var(--accent-rgb),.14),
-                  rgba(255,255,255,.035)
-                ),
-                rgba(19,24,30,.96);
-              color:#f8fafc;
-              font-size:10px;
-              line-height:1;
-              font-weight:760;
-              text-align:center;
-              font-variant-numeric:tabular-nums;
-              box-shadow:
-                inset 0 1px 0 rgba(255,255,255,.10),
-                0 0 10px rgba(var(--accent-rgb),.24),
-                0 4px 10px rgba(0,0,0,.34);
-              pointer-events:none;
-              opacity:0;
-              transform:translateX(-50%);
-              transition:opacity .10s linear;
-            }
-
-            :host(:is(reference-brightness-light-card, brightness-light-card)) .slider-tooltip::after {
-              content:'';
-              position:absolute;
-              left:50%;
-              top:100%;
-              width:7px;
-              height:7px;
-              border-radius:2px 0 0 0;
-              border-right:1px solid rgba(var(--accent-rgb),.40);
-              border-bottom:1px solid rgba(var(--accent-rgb),.40);
-              background:
-                linear-gradient(
-                  145deg,
-                  rgba(var(--accent-rgb),.14),
-                  rgba(255,255,255,.035)
-                ),
-                rgba(19,24,30,.96);
-              transform:translate(-50%,-4px) rotate(45deg);
-            }
-
-            :host(:is(reference-brightness-light-card, brightness-light-card)) .card.slider-interacting .slider-tooltip {
-              opacity:1;
-              transform:translateX(-50%);
-            }
-
-            :host(:is(reference-brightness-light-card, brightness-light-card)) .card.slider-interacting {
-              overflow:visible !important;
-              z-index:30;
-            }
-
-          }
+.slider-interacting .slider-tooltip { opacity:1; }
 
 /* reference-person-picture-card */
 :host(:is(reference-person-picture-card, person-picture-card)) .card { grid-template-columns:92px minmax(0,1fr) auto; }
@@ -1513,17 +1070,6 @@
 :host(reference-glow-cards-editor) ha-form { display:block; padding:5px 0; }
 /* Home Assistant Sections use 56px rows with an 8px gutter. Let one-row cards
    extend 2px into each edge so they appear larger with a 4px visual gutter. */
-.card.grid-1-row {
-  height:60px !important;
-  min-height:60px !important;
-  max-height:60px !important;
-  grid-template-columns:40px minmax(0,1fr) auto !important;
-  grid-template-rows:1fr !important;
-  column-gap:10px !important;
-  row-gap:0 !important;
-  padding:7px 11px !important;
-  border-radius:12px !important;
-}
 .grid-1-row .icon-shell,
 .grid-1-row .avatar {
   width:40px !important;
@@ -1616,7 +1162,6 @@
   max-height:60px !important;
   grid-template-columns:40px minmax(0,1fr) auto !important;
   grid-template-rows:1fr !important;
-  column-gap:10px !important;
   row-gap:0 !important;
   padding:7px 11px !important;
 }
@@ -1640,13 +1185,6 @@
   justify-self:end !important;
   align-self:center !important;
 }
-:host .card.grid-2-row,
-:host .card.grid-2-row:not(.power-only) {
-  height:124px !important;
-  min-height:124px !important;
-  max-height:124px !important;
-}
-
 /* Preserve the desktop grid while sharing an anchor for compact actions. */
 .icon-control { display:contents; }
 .compact-action { display:none; }
@@ -1735,56 +1273,7 @@
   }
 }
 
-/* Final responsive layout. These rules intentionally override the older card
-   experiments above so resizing does not change a dimmer's structure. */
-:host(:is(reference-brightness-light-card, brightness-light-card)) .card.grid-2-row {
-  height:124px !important;
-  min-height:124px !important;
-  max-height:124px !important;
-  grid-template-columns:52px minmax(0,1fr) !important;
-  grid-template-rows:1fr !important;
-  column-gap:10px !important;
-  row-gap:0 !important;
-  padding:12px 16px 34px !important;
-}
-:host(:is(reference-brightness-light-card, brightness-light-card)) .card.grid-2-row .icon-shell {
-  grid-column:1 !important;
-  grid-row:1 !important;
-  width:52px !important;
-  height:52px !important;
-  align-self:center !important;
-  justify-self:center !important;
-}
-:host(:is(reference-brightness-light-card, brightness-light-card)) .card.grid-2-row .content {
-  grid-column:2 !important;
-  grid-row:1 !important;
-  align-self:center !important;
-  padding:0 !important;
-}
-:host(:is(reference-brightness-light-card, brightness-light-card)) .card.grid-2-row .slider-row {
-  left:16px !important;
-  right:16px !important;
-  bottom:9px !important;
-  width:auto !important;
-}
-
 @media (max-width:600px) {
-  :host .card.grid-1-row:not(.grid-2-row) {
-    padding-left:7px !important;
-    padding-right:7px !important;
-    column-gap:8px !important;
-  }
-  :host .card.grid-2-row {
-    padding-left:10px !important;
-    padding-right:10px !important;
-  }
-  :host(:is(reference-brightness-light-card, brightness-light-card)) .card.grid-2-row {
-    padding:10px 10px 31px !important;
-  }
-  :host(:is(reference-brightness-light-card, brightness-light-card)) .card.grid-2-row .slider-row {
-    left:10px !important;
-    right:10px !important;
-  }
   :host(:is(reference-person-picture-card, person-picture-card)) .badge {
     top:-3px !important;
     right:-5px !important;
@@ -1862,63 +1351,6 @@
 }
 :host(:is(reference-basic-light-card, basic-light-card)) .grid-1-row.active .knob {
   transform:translateX(12px) !important;
-}
-
-/* Preserve the dimmer's row sizing and vertical header position. */
-:host(:is(reference-brightness-light-card, brightness-light-card)) .card.grid-2-row {
-  grid-template-rows:52px 18px !important;
-  row-gap:16px !important;
-  align-content:center !important;
-  padding-top:12px !important;
-  padding-bottom:12px !important;
-}
-:host(:is(reference-brightness-light-card, brightness-light-card)) .card.grid-2-row .icon-shell,
-:host(:is(reference-brightness-light-card, brightness-light-card)) .card.grid-2-row .content {
-  grid-row:1 !important;
-}
-:host(:is(reference-brightness-light-card, brightness-light-card)) .card.grid-2-row .slider-row {
-  position:absolute !important;
-  inset:auto -1px -1px !important;
-  grid-area:auto !important;
-  width:auto !important;
-  height:28px !important;
-}
-/* The bottom edge shows the brightness fill; the wrapper provides a taller
-   drag target and the transparent input retains keyboard controls. */
-:host(:is(reference-brightness-light-card, brightness-light-card)) .card.grid-2-row .slider-wrap,
-:host(:is(reference-brightness-light-card, brightness-light-card)) .card.grid-2-row input[type=range] {
-  height:28px !important;
-}
-:host(:is(reference-brightness-light-card, brightness-light-card)) .card.grid-2-row .track {
-  inset:auto 0 0;
-  height:8px;
-  border-radius:0;
-}
-:host(:is(reference-brightness-light-card, brightness-light-card)) .card.grid-2-row input[type=range] {
-  opacity:0;
-}
-:host(:is(reference-brightness-light-card, brightness-light-card)) .card.grid-2-row .slider-row:has(input:focus-visible) .track {
-  outline:2px solid rgb(var(--accent-rgb));
-  outline-offset:-2px;
-}
-:host(:is(reference-brightness-light-card, brightness-light-card)) .card.grid-2-row .percent {
-  display:none;
-}
-:host(:is(reference-brightness-light-card, brightness-light-card)) .card.grid-2-row.slider-interacting {
-  overflow:hidden !important;
-}
-
-@media (max-width:600px) {
-  :host(:is(reference-brightness-light-card, brightness-light-card)) .card.grid-2-row {
-    padding-top:12px !important;
-    padding-bottom:12px !important;
-  }
-}
-
-/* Match normal-light side insets without changing dimmer sizing or rows. */
-:host(:is(reference-brightness-light-card, brightness-light-card)) .card.grid-2-row.light-card {
-  padding-left:11px !important;
-  padding-right:11px !important;
 }
 
 /* Compact mobile side insets across every card type. */
@@ -2191,21 +1623,22 @@
 
 /* Preserve dimmer illumination as brightness changes. */
 :host(:is(reference-brightness-light-card, brightness-light-card)) .card {
-  --glass-face-alpha:var(--dim-radial);
-  --glass-tail-alpha:var(--dim-a3);
-  --glass-wash-alpha:calc(var(--dim-a1) * .33);
-  --glass-inner-alpha:calc(var(--dim-a1) * .42);
-  --glass-side-alpha:calc(var(--dim-a2) * .64);
-  --glass-bottom-alpha:calc(var(--dim-a1) * .89);
-  --glass-edge1:var(--dim-edge1);
-  --glass-edge2:var(--dim-edge2);
-  --glass-edge3:var(--dim-edge3);
-  --glass-halo1:var(--dim-card-glow1);
-  --glass-halo2:var(--dim-card-glow2);
-  --glass-icon-border:min(.95,calc(var(--dim-icon-border) * 1.53));
-  --glass-icon-halo1:var(--dim-icon-glow1);
-  --glass-icon-halo2:var(--dim-icon-glow2);
-  --glass-glyph-glow:var(--dim-icon-filter);
+  --dim-strength:1;
+  --dim-wash-alpha:calc(.035 + .145 * var(--dim-strength));
+  --glass-face-alpha:calc(.025 + .145 * var(--dim-strength));
+  --glass-tail-alpha:calc(.014 + .071 * var(--dim-strength));
+  --glass-wash-alpha:calc(var(--dim-wash-alpha) * .33);
+  --glass-inner-alpha:calc(var(--dim-wash-alpha) * .42);
+  --glass-side-alpha:calc((.025 + .115 * var(--dim-strength)) * .64);
+  --glass-bottom-alpha:calc(var(--dim-wash-alpha) * .89);
+  --glass-edge1:calc(.30 + .68 * var(--dim-strength));
+  --glass-edge2:calc(.22 + .56 * var(--dim-strength));
+  --glass-edge3:calc(.24 + .56 * var(--dim-strength));
+  --glass-halo1:calc(.055 + .225 * var(--dim-strength));
+  --glass-halo2:calc(.025 + .115 * var(--dim-strength));
+  --glass-icon-border:min(.95,calc((.20 + .42 * var(--dim-strength)) * 1.53));
+  --glass-icon-halo1:calc(.045 + .295 * var(--dim-strength));
+  --glass-glyph-glow:calc(.10 + .45 * var(--dim-strength));
 }
 
 /* Inactive climate, vacuum, and away states retain their status hues. */
@@ -2237,8 +1670,7 @@
 }
 
 /* Vacuum: header and cut-corner controls from download.svg, with shared glass. */
-:host(:is(reference-vacuum-card, vacuum-card)) .card.vacuum-card,
-:host(:is(reference-vacuum-card, vacuum-card)) .card.vacuum-card.active {
+:host(:is(reference-vacuum-card, vacuum-card)) .card.vacuum-card {
   --vacuum-status-rgb:101,215,177;
   --vacuum-icon-size:52px;
   grid-template-columns:var(--vacuum-icon-size) minmax(0,1fr) 28px !important;
@@ -2251,8 +1683,7 @@
 :host(:is(reference-vacuum-card, vacuum-card)) .card.vacuum-card.active {
   --vacuum-status-rgb:var(--accent-rgb);
 }
-:host(:is(reference-vacuum-card, vacuum-card)) .card.vacuum-card > .icon-shell,
-:host(:is(reference-vacuum-card, vacuum-card)) .card.vacuum-card.active > .icon-shell {
+:host(:is(reference-vacuum-card, vacuum-card)) .card.vacuum-card > .icon-shell {
   grid-column:1 !important;
   grid-row:1 !important;
   align-self:center !important;

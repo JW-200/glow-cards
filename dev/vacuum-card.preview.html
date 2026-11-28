@@ -1,0 +1,124 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vacuum card design preview</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; padding:40px; background:#0c151a; color:#eff9fa; font:14px/1.5 system-ui,sans-serif; }
+  main { max-width:920px; margin:auto; }
+  h1 { margin:0 0 6px; font-size:25px; letter-spacing:-.6px; }
+  p { color:#8eafb2; margin:0 0 28px; }
+  h2 { margin:28px 0 16px; color:#8eafb2; font-size:11px; font-weight:600; letter-spacing:1.7px; text-transform:uppercase; }
+  .reference { display:block; width:400px; max-width:100%; }
+  .samples { display:flex; flex-wrap:wrap; align-items:flex-start; gap:24px; }
+  .sample { width:400px; max-width:100%; }
+  .caption { margin:0 0 12px; color:#8eafb2; font-size:12px; }
+  vacuum-card { width:100%; }
+  #result { margin-top:24px; color:#65d7b1; font-size:12px; white-space:pre-wrap; }
+  @media (max-width:600px) { body { padding:24px 16px; } }
+</style>
+<main>
+  <h1>Vacuum card</h1>
+  <p>Cut-corner controls and a quieter maintenance strip, with the shared Glow finish.</p>
+  <h2>Reference</h2>
+  <img class="reference" src="../download.svg" alt="Original vacuum card design reference">
+  <h2>Updated card</h2>
+  <div class="samples" id="samples"></div>
+  <h2>Compact dashboard widths</h2>
+  <div class="samples" id="compact"></div>
+  <div id="result">Checking layouts…</div>
+</main>
+<script type="module">
+  // Stand-in for HA's icon element so this preview can run without a login.
+  const paths = {
+    'mdi:robot-vacuum':'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16Zm-3 2v4h6V6H9Zm0 9v2h6v-2H9Z',
+    'mdi:water':'M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13Z',
+    'mdi:radar':'M12 2a10 10 0 1 0 10 10h-2a8 8 0 1 1-8-8V2Zm0 4a6 6 0 1 0 6 6h-2a4 4 0 1 1-4-4V6Zm1 5 8-8 1 1-8 8-1-1Z',
+    'mdi:brush-variant':'M5 3h14v9H5V3Zm2 2v5h10V5H7Zm4 7h2v9h-2v-9Z',
+    'mdi:brush':'m17 2 5 5-9 9-5-5 9-9ZM6 13l5 5c-1 4-4 5-9 4 3-2 1-5 4-9Z',
+    'mdi:air-filter':'m3 6 9-4 9 4-9 4-9-4Zm0 5 9 4 9-4v3l-9 4-9-4v-3Zm0 7 9 4 9-4v-3l-9 4-9-4v3Z',
+    'mdi:filter-variant':'M3 4h18v2H3V4Zm4 7h10v2H7v-2Zm3 7h4v2h-4v-2Z',
+    'mdi:restart':'M12 4a8 8 0 1 1-7 4l2 1a6 6 0 1 0 5-3v4L6 5l6-5v4Z',
+    'mdi:chevron-right':'m9 5 7 7-7 7-1.5-1.5L13 12 7.5 6.5 9 5Z',
+  };
+  customElements.define('ha-icon', class extends HTMLElement {
+    connectedCallback() {
+      const path = paths[this.getAttribute('icon')] || paths['mdi:brush'];
+      this.attachShadow({ mode:'open' }).innerHTML = `<style>:host{display:inline-flex;width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px)}svg{width:100%;height:100%;fill:currentColor}</style><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+    }
+  });
+  await import('../dist/glow-cards.js?dev=vacuum-preview');
+  const indicatorFields = ['sensors', 'main_brush', 'side_brush', 'filter', 'strainer', 'mop_brush'];
+  const base = {
+    entity:'vacuum.demo', name:'Count Vacula', water_entity:'sensor.dock_error',
+    image:{ media_content_id:'/dev/home-assistant/media/vacuum-map.svg', media_content_type:'image/svg+xml' },
+  };
+  for (const field of indicatorFields) {
+    base[`${field}_entity`] = `sensor.${field}`;
+    base[`${field}_reset_entity`] = `button.${field}_reset`;
+  }
+  function create(container, caption, width, water = 'ok', extra = {}, config = base) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'sample';
+    wrapper.style.width = `${width}px`;
+    const label = document.createElement('div');
+    label.className = 'caption';
+    label.textContent = caption;
+    const card = document.createElement('vacuum-card');
+    card.setConfig(config);
+    const states = {
+      'vacuum.demo':{ entity_id:'vacuum.demo', state:'docked', attributes:{} },
+      'sensor.dock_error':{ entity_id:'sensor.dock_error', state:water, attributes:{} },
+      ...Object.fromEntries(indicatorFields.map(field => [`sensor.${field}`, { state:'75', attributes:{} }])),
+      ...extra,
+    };
+    card.hass = { states, formatEntityState:entity => ({ docked:'Docked' }[entity.state] || entity.state) };
+    wrapper.append(label, card);
+    document.getElementById(container).append(wrapper);
+    return card;
+  }
+  const cards = [
+    create('samples', 'All systems ready · 400 px', 400),
+    create('samples', 'Water and filter need attention · 400 px', 400, 'waste_water_tank_full', { 'sensor.filter':{ state:'0', attributes:{} } }),
+    create('compact', 'All seven indicators · 245 px', 245),
+    create('compact', 'Water alert · 200 px', 200, 'water_empty'),
+    create('compact', 'All seven indicators · 150 px', 150),
+    create('samples', 'Only configured indicators · 400 px', 400, 'water_empty', {}, { ...base, main_brush_entity:null, side_brush_entity:null, strainer_entity:null, mop_brush_entity:null }),
+    create('samples', 'Vacuum unavailable · 400 px', 400, 'ok', { 'vacuum.demo':{ state:'unavailable', attributes:{} } }),
+  ];
+  await new Promise(resolve => setTimeout(resolve, 500));
+  await document.fonts.ready;
+  const errors = [];
+  for (const card of cards) {
+    const panel = card.shadowRoot.querySelector('.card');
+    const rect = panel.getBoundingClientRect();
+    if (Math.abs(rect.height - 124) > .5) errors.push('Two-row card height changed');
+    const content = card.shadowRoot.querySelector('.content').getBoundingClientRect();
+    const icon = card.shadowRoot.querySelector('.icon-shell').getBoundingClientRect();
+    if (content.left < icon.right || content.right > rect.right) errors.push('Header overlaps');
+    for (const indicator of card.shadowRoot.querySelectorAll('.vacuum-indicator')) {
+      const box = indicator.getBoundingClientRect();
+      if (box.left < rect.left || box.right > rect.right || box.bottom > rect.bottom) errors.push('Indicator outside card');
+      const badge = indicator.querySelector('.reset-mark')?.getBoundingClientRect();
+      if (badge && (badge.right > rect.right || badge.bottom > rect.bottom)) errors.push('Reset badge outside card');
+    }
+    if (getComputedStyle(panel).visibility !== 'visible') errors.push('Card stylesheet did not load');
+    if (!card.shadowRoot.querySelector('.vacuum-picture').hidden) errors.push('Picture should start collapsed');
+  }
+  const expanded = cards[2];
+  const image = expanded.shadowRoot.querySelector('.vacuum-picture-image');
+  const loaded = new Promise(resolve => { image.addEventListener('load',resolve,{once:true}); image.addEventListener('error',() => { errors.push('Demo picture failed to load'); resolve(); },{once:true}); });
+  expanded.shadowRoot.querySelector('.vacuum-chevron').click();
+  await loaded;
+  await new Promise(requestAnimationFrame);
+  const panel = expanded.shadowRoot.querySelector('.card');
+  if (panel.offsetHeight <= 124) errors.push('Expanded picture does not increase card height');
+  if (image.getBoundingClientRect().width < 100) errors.push('Global avatar sizing clips the picture');
+  const next = expanded.parentElement.nextElementSibling;
+  if (next && next.getBoundingClientRect().left === expanded.parentElement.getBoundingClientRect().left && next.getBoundingClientRect().top < expanded.parentElement.getBoundingClientRect().bottom) errors.push('Expanded card overlaps the next sample');
+  expanded.shadowRoot.querySelector('.vacuum-chevron').click();
+  if (panel.offsetHeight !== 124 || !expanded.shadowRoot.querySelector('.vacuum-picture').hidden) errors.push('Collapse does not restore the compact card');
+  cards[5].shadowRoot.querySelector('.vacuum-chevron').click();
+  document.getElementById('result').textContent = errors.length ? `FAIL: ${errors.join('\n')}` : `PASS: ${cards.length} layouts — headers, indicators, reset badges, and picture expand/collapse`;
+  window.previewReady = true;
+</script>

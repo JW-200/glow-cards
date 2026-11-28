@@ -141,25 +141,40 @@
   // HA publishes normalized rgb_color for its supported color modes.
   const lightColor = (state) => state?.attributes?.rgb_color ?? [255,190,57];
   const accentCache = new WeakMap();
+  const resolveAccent = (card, value, probes, index) => {
+    if (typeof value !== 'string' || !value.includes('var(')) return String(value);
+    let probe = probes[index];
+    if (!probe) {
+      const element = document.createElement('span');
+      element.hidden = true;
+      card.append(element);
+      probe = probes[index] = { element };
+    }
+    if (probe.value !== value) {
+      probe.element.style.color = '';
+      probe.element.style.color = value;
+      probe.value = value;
+    }
+    const channels = getComputedStyle(probe.element).color.match(/\d+/g);
+    return channels?.length >= 3 ? channels.slice(0, 3).join(',') : value;
+  };
   const setAccent = (card, rgb, rgb2 = rgb) => {
     if (!card) return;
-    const resolve = (value) => {
-      if (typeof value !== 'string' || !value.includes('var(')) return String(value);
-      const probe = document.createElement('span');
-      probe.style.color = value;
-      card.append(probe);
-      const resolved = getComputedStyle(probe).color;
-      probe.remove();
-      const match = resolved.match(/\d+/g);
-      return match?.length >= 3 ? match.slice(0, 3).join(',') : String(value);
-    };
-    const resolvedRgb = resolve(rgb);
-    const resolvedRgb2 = resolve(rgb2);
-    const next = `${resolvedRgb}|${resolvedRgb2}`;
-    if (accentCache.get(card) === next) return;
-    accentCache.set(card, next);
-    card.style.setProperty('--accent-rgb', resolvedRgb);
-    card.style.setProperty('--accent2-rgb', resolvedRgb2);
+    let cache = accentCache.get(card);
+    if (!cache) {
+      cache = { probes:[] };
+      accentCache.set(card, cache);
+    }
+    const primary = resolveAccent(card, rgb, cache.probes, 0);
+    const secondary = rgb2 === rgb ? primary : resolveAccent(card, rgb2, cache.probes, 1);
+    if (cache.primary !== primary) {
+      cache.primary = primary;
+      card.style.setProperty('--accent-rgb', primary);
+    }
+    if (cache.secondary !== secondary) {
+      cache.secondary = secondary;
+      card.style.setProperty('--accent2-rgb', secondary);
+    }
   };
   const numberFormatters = new Map();
   const numberFormatter = (locale, minimumFractionDigits = 0, maximumFractionDigits = minimumFractionDigits) => {
@@ -643,7 +658,6 @@
               >
               <div class="slider-tooltip" aria-hidden="true">0%</div>
             </div>
-            <div class="percent">0%</div>
           </div>
         </div>`;
       attachStyles(this.shadowRoot);
@@ -654,15 +668,14 @@
       this._els = {
         card,
         slider,
-        track:this.shadowRoot.querySelector('.track'),
-        percent:this.shadowRoot.querySelector('.percent'),
+        sliderWrap,
         tooltip:this.shadowRoot.querySelector('.slider-tooltip'),
         name:this.shadowRoot.querySelector('.name'),
         state:this.shadowRoot.querySelector('.state'),
         mainIcon:this.shadowRoot.querySelector('.main-icon'),
       };
+      this._editing = false;
       this._lastPaintPct = undefined;
-      this._lastBrightnessVisualPct = undefined;
 
       this.bindCard(card, () => this.toggle());
 
@@ -675,20 +688,15 @@
         card.classList.remove('slider-interacting');
       };
 
-      const commitSliderFeedback = () => {
-        // No press/commit animation; just hide the drag tooltip.
-        stopSliderFeedback();
-      };
-
       // Handle pointer gestures on the wrapper so a native range cannot jump
       // on touch-down before the browser decides that the user is scrolling.
       // The input still handles keyboard and assistive-technology changes.
       let gesture = null;
       const previewPointer = (event) => {
-        const bounds = slider.getBoundingClientRect();
-        const thumbWidth = 18;
-        const value = clamp(Math.round((event.clientX - bounds.left - thumbWidth / 2)
-          / Math.max(1, bounds.width - thumbWidth) * 100), 0, 100);
+        const bounds = (gesture.bounds ??= slider.getBoundingClientRect());
+        const edgeInset = 9;
+        const ratio = (event.clientX - bounds.left - edgeInset) / Math.max(1, bounds.width - 2 * edgeInset);
+        const value = clamp(Math.round(ratio * 100), 0, 100);
         this._editing = true;
         startSliderFeedback();
         this.paint(value);
@@ -704,7 +712,6 @@
         }
         this._editing = false;
         stopSliderFeedback();
-        card.classList.remove('control-pressed');
         if (shouldCommit) this.commit(Number(slider.value));
         else this.update();
       };
@@ -758,7 +765,7 @@
 
       slider.addEventListener('change', () => {
         this._editing = false;
-        commitSliderFeedback();
+        stopSliderFeedback();
         this.commit(Number(slider.value));
       });
 
@@ -789,82 +796,18 @@
       return 100;
     }
 
-    applyBrightnessVisual(value) {
-      const card = this._els?.card;
-      if (!card) return;
-
-      const pct = clamp(Math.round(Number(value) || 0), 0, 100);
-      if (this._lastBrightnessVisualPct === pct) return;
-      this._lastBrightnessVisualPct = pct;
-      const level = pct / 100;
-
-      /*
-       * Keep a small amount of color at very low non-zero brightness so "on"
-       * still reads as on, then scale smoothly up to the full target look.
-       */
-      const visual = pct > 0 ? 0.18 + (0.82 * level) : 0;
-
-      const set = (name, value) => {
-        card.style.setProperty(name, String(value.toFixed(4)));
-      };
-
-      set('--dim-a1', .035 + (.145 * visual));
-      set('--dim-a2', .025 + (.115 * visual));
-      set('--dim-a3', .014 + (.071 * visual));
-      set('--dim-a4', .007 + (.033 * visual));
-      set('--dim-radial', .025 + (.145 * visual));
-      set('--dim-before', .14 + (.44 * visual));
-
-      set('--dim-edge1', .30 + (.68 * visual));
-      set('--dim-edge2', .22 + (.56 * visual));
-      set('--dim-edge3', .24 + (.56 * visual));
-      set('--dim-edge-glow1', .08 + (.64 * visual));
-      set('--dim-edge-glow2', .035 + (.245 * visual));
-
-      set('--dim-icon-border', .20 + (.42 * visual));
-      set('--dim-icon-core', .035 + (.215 * visual));
-      set('--dim-icon-core2', .015 + (.080 * visual));
-      set('--dim-icon-glow1', .045 + (.295 * visual));
-      set('--dim-icon-glow2', .020 + (.110 * visual));
-      set('--dim-icon-filter', .10 + (.45 * visual));
-
-      set('--dim-card-glow1', .055 + (.225 * visual));
-      set('--dim-card-glow2', .025 + (.115 * visual));
-    }
-
     paint(value) {
+      const { card, slider, sliderWrap, tooltip } = this._els;
       const pct = clamp(Math.round(Number(value) || 0), 0, 100);
       if (this._lastPaintPct === pct) return;
       this._lastPaintPct = pct;
-      const { slider, track, percent, tooltip } = this._els || {};
-
-      if (!slider || !track) return;
 
       slider.value = String(pct);
-      track.style.setProperty('--fill', `${pct}%`);
-
-      if (percent) percent.textContent = `${pct}%`;
-
-      if (tooltip) {
-        tooltip.textContent = `${pct}%`;
-
-        /*
-         * Native range thumbs do not travel from x=0 to x=100%; their center
-         * travels from half a thumb-width to width-half a thumb-width.
-         * Correct for the 17px compact thumb so the tooltip follows the thumb
-         * precisely instead of following the raw track percentage.
-         *
-         * x = pct% + thumbWidth * (0.5 - pct/100)
-         */
-        const thumbWidth = 18;
-        const correction = thumbWidth * (0.5 - (pct / 100));
-        tooltip.style.setProperty(
-          '--tooltip-left',
-          `calc(${pct}% + ${correction.toFixed(2)}px)`
-        );
-      }
-
-      this.applyBrightnessVisual(pct);
+      sliderWrap.style.setProperty('--fill', `${pct}%`);
+      tooltip.textContent = `${pct}%`;
+      // Keep the glow visible at low nonzero brightness.
+      const strength = pct > 0 ? .18 + .82 * pct / 100 : 0;
+      card.style.setProperty('--dim-strength', strength.toFixed(4));
     }
 
     async commit(value) {
@@ -1223,6 +1166,8 @@
 
     setConfig(config) {
       if (!config?.entity) throw new Error('Reference Thermostat Card requires a climate entity');
+      this.stopTemperatureHold();
+      if (this.config?.entity !== config.entity) this.clearTargetDraft();
       this.config = { ...config };
       this.render();
       this.update();
@@ -1337,6 +1282,15 @@
       clearInterval(this._holdRepeat);
       this._holdDelay = null;
       this._holdRepeat = null;
+    }
+
+    clearTargetDraft() {
+      clearTimeout(this._commitTimer);
+      clearTimeout(this._ackTimer);
+      this._commitTimer = null;
+      this._ackTimer = null;
+      this._draftTarget = null;
+      this._lastSentTarget = null;
     }
 
     unit(state = this.entity()) {
@@ -1468,7 +1422,7 @@
     }
 
     async commitDraft() {
-      const draft = this.copyTarget(this._draftTarget);
+      const draft = this._draftTarget;
       if (!draft || draft.kind === 'none') return;
 
       clearTimeout(this._commitTimer);
@@ -1489,15 +1443,11 @@
         data
       );
 
-      /*
-       * The user may already have changed the draft again while this service
-       * call was in flight. Never clear or overwrite that newer draft.
-       */
-      if (!this.targetsEqual(this._draftTarget, draft)) return;
+      // A new adjustment or entity can replace the draft while the service runs.
+      if (this._draftTarget !== draft) return;
 
       if (!ok) {
-        this._draftTarget = null;
-        this._lastSentTarget = null;
+        this.clearTargetDraft();
         this.update();
         return;
       }
@@ -1511,12 +1461,8 @@
        */
       clearTimeout(this._ackTimer);
       this._ackTimer = setTimeout(() => {
-        if (
-          this.targetsEqual(this._draftTarget, draft) &&
-          this.targetsEqual(this._lastSentTarget, draft)
-        ) {
-          this._draftTarget = null;
-          this._lastSentTarget = null;
+        if (this._draftTarget === draft) {
+          this.clearTargetDraft();
           this.update();
         }
       }, 5000);
@@ -1536,15 +1482,11 @@
        * necessary. The rendered number stays identical, so there is no jump.
        */
       if (
-        this._draftTarget &&
         this._lastSentTarget &&
-        this.targetsEqual(this._draftTarget, this._lastSentTarget) &&
+        this._draftTarget === this._lastSentTarget &&
         this.targetsEqual(reportedTarget, this._lastSentTarget)
       ) {
-        this._draftTarget = null;
-        this._lastSentTarget = null;
-        clearTimeout(this._ackTimer);
-        this._ackTimer = null;
+        this.clearTargetDraft();
       }
 
       const isAvailable = available(state);
@@ -1670,9 +1612,20 @@
   }
 
 
+  const VACUUM_INDICATORS = [
+    ['water_entity', null, 'Water', ICONS.water],
+    ['sensors_entity', 'sensors_reset_entity', 'Sensors', ICONS.sensors],
+    ['main_brush_entity', 'main_brush_reset_entity', 'Main brush', ICONS.mainBrush],
+    ['side_brush_entity', 'side_brush_reset_entity', 'Side brush', ICONS.sideBrush],
+    ['filter_entity', 'filter_reset_entity', 'Filter', ICONS.filter],
+    ['strainer_entity', 'strainer_reset_entity', 'Strainer', ICONS.strainer],
+    ['mop_brush_entity', 'mop_brush_reset_entity', 'Mop brush', ICONS.mopBrush],
+  ];
+
   class ReferenceVacuumCard extends ReferenceCardBase {
     setConfig(config) {
       if (!config) throw new Error('Reference Vacuum Card requires a configuration');
+      this.clearIndicatorTimers();
       this._pictureExpanded = false;
       this._pictureGeneration = (this._pictureGeneration || 0) + 1;
       this._pictureLoading = false;
@@ -1704,6 +1657,7 @@
         picture:this.shadowRoot.querySelector('.vacuum-picture'), image:this.shadowRoot.querySelector('.vacuum-picture-image'),
         pictureStatus:this.shadowRoot.querySelector('.vacuum-picture-status'),
       };
+      this.renderIndicators();
       this._els.toggle.addEventListener('click', (event) => {
         event.stopPropagation();
         this.togglePicture();
@@ -1786,16 +1740,54 @@
       }
     }
 
-    indicatorDefinitions() {
-      return this._indicatorDefinitions ||= [
-        ['water_entity', null, 'Water', ICONS.water],
-        ['sensors_entity', 'sensors_reset_entity', 'Sensors', ICONS.sensors],
-        ['main_brush_entity', 'main_brush_reset_entity', 'Main brush', ICONS.mainBrush],
-        ['side_brush_entity', 'side_brush_reset_entity', 'Side brush', ICONS.sideBrush],
-        ['filter_entity', 'filter_reset_entity', 'Filter', ICONS.filter],
-        ['strainer_entity', 'strainer_reset_entity', 'Strainer', ICONS.strainer],
-        ['mop_brush_entity', 'mop_brush_reset_entity', 'Mop brush', ICONS.mopBrush],
-      ];
+    renderIndicators() {
+      this._indicators = [];
+      for (const [entityField, resetField, label, icon] of VACUUM_INDICATORS) {
+        const entityId = this.config[entityField];
+        if (!entityId) continue;
+        const resetEntityId = resetField ? this.config[resetField] : null;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'vacuum-indicator';
+        button.dataset.control = '';
+        button.setAttribute('role', 'listitem');
+        button.innerHTML = `<ha-icon icon="${icon}"></ha-icon>${resetEntityId ? `<span class="badge-face reset-mark" aria-hidden="true"><ha-icon icon="${ICONS.reset}"></ha-icon></span>` : ''}`;
+        const indicator = { entityId, resetEntityId, label, button, water:entityField === 'water_entity', clickTimer:null };
+        this._indicators.push(indicator);
+
+        button.addEventListener('click', (event) => {
+          event.stopPropagation();
+          if (!resetEntityId) return moreInfo(this, entityId);
+          if (indicator.clickTimer !== null) return;
+          indicator.clickTimer = setTimeout(() => {
+            indicator.clickTimer = null;
+            moreInfo(this, entityId);
+          }, 250);
+        });
+        if (resetEntityId) {
+          button.addEventListener('dblclick', async (event) => {
+            event.stopPropagation();
+            clearTimeout(indicator.clickTimer);
+            indicator.clickTimer = null;
+            const approved = await this.confirm(
+              `Reset ${label}?`,
+              `This resets the ${label.toLowerCase()} maintenance counter.`,
+              this._hass?.localize?.('ui.common.confirm') || 'Reset',
+            );
+            if (approved && this.isConnected && this._indicators.includes(indicator)) {
+              this.service('button', 'press', { entity_id:resetEntityId });
+            }
+          });
+        }
+      }
+      this._els.indicators.replaceChildren(...this._indicators.map(({ button }) => button));
+    }
+
+    clearIndicatorTimers() {
+      for (const indicator of this._indicators || []) {
+        clearTimeout(indicator.clickTimer);
+        indicator.clickTimer = null;
+      }
     }
 
     waterNeedsAttention(entity) {
@@ -1810,19 +1802,32 @@
       return ['on', 'true', 'required', 'needs_reset', 'reset_required', 'expired', 'replace'].includes(value);
     }
 
+    updateIndicators() {
+      let hasWarning = false;
+      for (const indicator of this._indicators) {
+        const { entityId, resetEntityId, label, button, water } = indicator;
+        const entity = this.entity(entityId);
+        const needsReset = water ? this.waterNeedsAttention(entity) : this.resetRequired(entity);
+        hasWarning ||= needsReset;
+        button.classList.toggle('unavailable', !available(entity));
+        button.classList.toggle('reset-required', needsReset);
+        const caption = `${label}: ${entity ? this.stateText(entity) : 'Unavailable'}`;
+        if (indicator.caption !== caption) {
+          indicator.caption = caption;
+          button.setAttribute('aria-label', `${caption}${resetEntityId ? '. Double-click to reset' : ''}`);
+          button.title = `${caption}${resetEntityId ? ' (double-click to reset)' : ''}`;
+        }
+      }
+      return hasWarning;
+    }
+
     update() {
-      const { card, name, state, indicators } = this._els || {};
+      const { card, name, state } = this._els || {};
       if (!card) return;
       const vacuum = this.entity();
-      const configured = this.indicatorDefinitions()
-        .filter(([entityField]) => this.config?.[entityField])
-        .map(([entityField, resetField, label, icon]) => {
-          const entity = this.entity(this.config[entityField]);
-          const needsReset = entityField === 'water_entity' ? this.waterNeedsAttention(entity) : this.resetRequired(entity);
-          return { entityField, resetField, label, icon, entity, needsReset };
-        });
+      const hasWarning = this.updateIndicators();
       const vacuumState = String(vacuum?.state || '').toLowerCase();
-      const isActive = active(vacuum) || ['cleaning', 'returning', 'error'].includes(vacuumState) || configured.some(indicator => indicator.needsReset);
+      const isActive = active(vacuum) || ['cleaning', 'returning', 'error'].includes(vacuumState) || hasWarning;
       const cardColor = configuredColor(this.config, 'card_color', [95, 212, 190]);
       const activeIconColor = configuredColor(this.config, 'active_icon_color', configuredColor(this.config, 'active_color', [255, 145, 138]));
       // Card surfaces keep their base color; active icons have a separate accent.
@@ -1830,52 +1835,18 @@
       card.style.setProperty('--vacuum-inactive-rgb', cardColor);
       card.style.setProperty('--vacuum-active-rgb', activeIconColor);
       name.textContent = this.config?.name || this.config?.friendly_name || vacuum?.attributes?.friendly_name || 'Vacuum';
-      state.textContent = vacuum ? this.stateText(vacuum) : `${configured.length} indicator${configured.length === 1 ? '' : 's'}`;
+      const indicatorCount = this._indicators.length;
+      state.textContent = vacuum ? this.stateText(vacuum) : `${indicatorCount} indicator${indicatorCount === 1 ? '' : 's'}`;
       card.classList.toggle('active', isActive);
       card.classList.toggle('unavailable', Boolean(vacuum) && !available(vacuum));
       card.dataset.vacuumState = vacuumState;
       card.setAttribute('aria-label', `${name.textContent}: ${state.textContent}`);
-      indicators.replaceChildren(...configured.map(({ entityField, resetField, label, icon, entity, needsReset }) => {
-        const entityId = this.config[entityField];
-        const resetEntityId = resetField ? this.config[resetField] : null;
-        const button = document.createElement('button');
-        button.type = 'button'; button.className = 'vacuum-indicator'; button.dataset.control = '';
-        button.setAttribute('role', 'listitem');
-        const value = entity ? this.stateText(entity) : 'Unavailable';
-        button.setAttribute('aria-label', `${label}: ${value}${resetEntityId ? '. Double-click to reset' : ''}`);
-        button.title = `${label}: ${value}${resetEntityId ? ' (double-click to reset)' : ''}`;
-        button.innerHTML = `<ha-icon icon="${icon}"></ha-icon>${resetEntityId ? `<span class="badge-face reset-mark" aria-hidden="true"><ha-icon icon="${ICONS.reset}"></ha-icon></span>` : ''}`;
-        button.classList.toggle('unavailable', !available(entity));
-        button.classList.toggle('reset-required', needsReset);
-        const reset = async () => {
-          const approved = await this.confirm(
-            `Reset ${label}?`,
-            `This resets the ${label.toLowerCase()} maintenance counter.`,
-            this._hass?.localize?.('ui.common.confirm') || 'Reset',
-          );
-          if (approved) this.service('button', 'press', { entity_id:resetEntityId });
-        };
-        button.addEventListener('click', (event) => {
-          event.stopPropagation();
-          if (!resetEntityId) return moreInfo(this, entityId);
-          this._indicatorClickTimers ||= new WeakMap();
-          if (this._indicatorClickTimers.has(button)) return;
-          this._indicatorClickTimers.set(button, setTimeout(() => {
-            this._indicatorClickTimers.delete(button);
-            moreInfo(this, entityId);
-          }, 250));
-        });
-        button.addEventListener('dblclick', (event) => {
-          event.stopPropagation();
-          if (!resetEntityId) return;
-          const timer = this._indicatorClickTimers?.get(button);
-          if (timer) clearTimeout(timer);
-          this._indicatorClickTimers?.delete(button);
-          reset();
-        });
-        return button;
-      }));
       this.updatePicture();
+    }
+
+    disconnectedCallback() {
+      super.disconnectedCallback();
+      this.clearIndicatorTimers();
     }
 
     getGridOptions() {
