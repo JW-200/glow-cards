@@ -1783,14 +1783,19 @@
 :host(:is(reference-vacuum-card, vacuum-card)) .vacuum-picture [hidden] {
   display:none !important;
 }
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-picture-frame {
+  overflow:hidden;
+  border-radius:6px;
+}
 :host(:is(reference-vacuum-card, vacuum-card)) .vacuum-picture img {
   display:block;
   width:100%;
   height:auto;
   max-width:100% !important;
   max-height:320px !important;
-  border-radius:6px;
   object-fit:contain;
+  transform:scale(var(--vacuum-image-zoom,1));
+  transform-origin:center;
 }
 :host(:is(reference-vacuum-card, vacuum-card)) .vacuum-picture-status {
   padding:24px 8px;

@@ -1644,7 +1644,9 @@
           <button class="vacuum-chevron" type="button" data-control aria-label="Show picture" aria-expanded="false" aria-controls="vacuum-picture"><ha-icon icon="mdi:chevron-right"></ha-icon></button>
           <div class="vacuum-indicators" role="list"></div>
           <div class="vacuum-picture" id="vacuum-picture" data-control hidden>
-            <img class="vacuum-picture-image" alt="" hidden>
+            <div class="vacuum-picture-frame">
+              <img class="vacuum-picture-image" alt="" hidden>
+            </div>
             <div class="vacuum-picture-status" role="status"></div>
           </div>
         </div>`;
@@ -1663,6 +1665,11 @@
         this.togglePicture();
       });
       const { image, pictureStatus } = this._els;
+      const configuredZoom = this.config.image_zoom;
+      const zoom = typeof configuredZoom === 'string' ? Number(configuredZoom) : configuredZoom;
+      if (Number.isFinite(zoom) && zoom > 1) {
+        image.style.setProperty('--vacuum-image-zoom', String(zoom));
+      }
       const generation = this._pictureGeneration;
       image.addEventListener('load', () => {
         if (generation !== this._pictureGeneration) return;
@@ -1960,6 +1967,7 @@
         { name:'entity', selector:{ entity:{ domain:'vacuum' } } },
         { name:'name', selector:{ text:{} } },
         { name:'image', selector:{ media:{ accept:['image/*'] } } },
+        { name:'image_zoom', selector:{ number:{ min:1, step:0.1, mode:'box' } } },
         { name:'water_entity', selector:{ entity:{ domain:['binary_sensor', 'sensor'] } } },
         { name:'sensors_entity', selector:{ entity:{} } }, { name:'sensors_reset_entity', selector:{ entity:{ domain:'button' } } },
         { name:'main_brush_entity', selector:{ entity:{} } }, { name:'main_brush_reset_entity', selector:{ entity:{ domain:'button' } } },
@@ -1989,7 +1997,7 @@
         this._form.addEventListener('value-changed', (event) => {
           event.stopPropagation();
           const next = { ...this._config, ...event.detail.value };
-          for (const key of ['name','friendly_name','subtitle','subtext','icon','icon_on','icon_off','icon_active','icon_inactive','subicon','icon_heating','icon_cooling','icon_idle','unit','battery_entity','active_template','temperature_step','navigation_path','color','active_color','inactive_color','card_color','active_icon_color','home_color','zone_color','away_color','unknown_color','heating_color','cooling_color','idle_color','off_color','tap_action','double_tap_action','hold_action', 'image','water_entity','sensors_entity','sensors_reset_entity','main_brush_entity','main_brush_reset_entity','side_brush_entity','side_brush_reset_entity','filter_entity','filter_reset_entity','strainer_entity','strainer_reset_entity','mop_brush_entity','mop_brush_reset_entity']) {
+          for (const key of ['name','friendly_name','subtitle','subtext','icon','icon_on','icon_off','icon_active','icon_inactive','subicon','icon_heating','icon_cooling','icon_idle','unit','battery_entity','active_template','temperature_step','navigation_path','color','active_color','inactive_color','card_color','active_icon_color','home_color','zone_color','away_color','unknown_color','heating_color','cooling_color','idle_color','off_color','tap_action','double_tap_action','hold_action', 'image','image_zoom','water_entity','sensors_entity','sensors_reset_entity','main_brush_entity','main_brush_reset_entity','side_brush_entity','side_brush_reset_entity','filter_entity','filter_reset_entity','strainer_entity','strainer_reset_entity','mop_brush_entity','mop_brush_reset_entity']) {
             if (next[key] === '' || next[key] == null) delete next[key];
           }
           this._config = next;
@@ -2042,6 +2050,7 @@
         off_color:'Off color',
         water_entity:'Water entity (binary sensor or dock error sensor)',
         image:'Picture (shown when expanded)',
+        image_zoom:'Picture zoom (1 = original size)',
         sensors_entity:'Sensors-life entity', sensors_reset_entity:'Sensors reset button',
         main_brush_entity:'Main-brush-life entity', main_brush_reset_entity:'Main-brush reset button',
         side_brush_entity:'Side-brush-life entity', side_brush_reset_entity:'Side-brush reset button',

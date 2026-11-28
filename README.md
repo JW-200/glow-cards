@@ -56,12 +56,15 @@ Choose **Picture (shown when expanded)** in the vacuum card editor using Home
 Assistant's media picker. The picture starts hidden; the arrow opens and closes
 it. The card keeps the shared Glow border and interior lines.
 
-The `image` field stores the media picker's selection:
+The `image` field stores the media picker's selection. **Picture zoom** in the
+editor sets the optional `image_zoom` multiplier. It defaults to `1`. Larger
+values zoom from the center and crop the edges inside the picture frame.
 
 ~~~yaml
 image:
   media_content_id: media-source://media_source/local/vacuum.jpg
   media_content_type: image/jpeg
+image_zoom: 1.5
 ~~~
 
 ### Additional style for navbar card

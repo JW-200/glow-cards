@@ -134,6 +134,8 @@ test('vacuum editor offers a single water entity for either sensor domain', () =
   assert.deepEqual(Array.from(fields[0].selector.entity.domain), ['binary_sensor', 'sensor']);
   const image = editor.schema().find(field => field.name === 'image');
   assert.deepEqual(Array.from(image.selector.media.accept), ['image/*']);
+  const imageZoom = editor.schema().find(field => field.name === 'image_zoom');
+  assert.equal(imageZoom.selector.number.min, 1);
   const colors = editor.schema().filter(field => field.name.endsWith('_color')).map(field => field.name);
   assert.deepEqual(Array.from(colors), ['card_color', 'active_icon_color']);
 });
@@ -181,6 +183,16 @@ test('direct picture URLs work without the media resolver', async () => {
   card.togglePicture();
   await new Promise(setImmediate);
   assert.equal(card._els.image.src, 'http://ha.test/local/vacuum.jpg');
+});
+
+test('picture zoom applies a multiplier and falls back to the original scale', () => {
+  const card = vacuum({ image:'/local/vacuum.jpg' });
+  for (const [zoom, expected] of [
+    [1.5, '1.5'], ['2', '2'], [undefined, ''], [1, ''], [0.5, ''], [Infinity, ''], ['invalid', ''],
+  ]) {
+    card.setConfig({ image:'/local/vacuum.jpg', image_zoom:zoom });
+    assert.equal(card._els.image.style.getPropertyValue('--vacuum-image-zoom'), expected);
+  }
 });
 
 test('failed media can be retried by closing and reopening the picture', async () => {
