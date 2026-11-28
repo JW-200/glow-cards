@@ -67,10 +67,45 @@ views:
             icon: mdi:view-dashboard
             color: "{{ '#7489ff' }}"
             navigation_path: /glow-cards/native
+      - type: grid
+        cards:
+          - type: heading
+            heading: Vacuum
+            icon: mdi:robot-vacuum
+          - type: markdown
+            content: >-
+              Each card uses one water entity. Choose **water_empty** or
+              **waste_water_tank_full** below to highlight both water indicators;
+              **ok** leaves them inactive. Maintenance indicators highlight at **0%**.
           - type: custom:vacuum-card
-            name: Demo vacuum
-            sensors_entity: sensor.outside_humidity
-            filter_entity: sensor.outside_temperature
+            entity: vacuum.demo_vacuum_0_ground_floor
+            name: Water from binary sensor
+            image:
+              media_content_id: media-source://media_source/local/vacuum-map.svg
+              media_content_type: image/svg+xml
+            water_entity: binary_sensor.glow_vacuum_water_empty
+            sensors_entity: input_number.glow_vacuum_sensors_life
+            filter_entity: input_number.glow_vacuum_filter_life
+          - type: custom:vacuum-card
+            entity: vacuum.demo_vacuum_0_ground_floor
+            name: Water from dock error
+            image:
+              media_content_id: media-source://media_source/local/vacuum-map.svg
+              media_content_type: image/svg+xml
+            water_entity: sensor.glow_vacuum_dock_error
+            sensors_entity: input_number.glow_vacuum_sensors_life
+            filter_entity: input_number.glow_vacuum_filter_life
+          - type: entities
+            title: Vacuum sample controls
+            show_header_toggle: false
+            entities:
+              - input_select.glow_vacuum_dock_error
+              - entity: binary_sensor.glow_vacuum_water_empty
+                name: Water needs attention (binary sensor)
+              - entity: sensor.glow_vacuum_dock_error
+                name: Dock error (sensor)
+              - input_number.glow_vacuum_sensors_life
+              - input_number.glow_vacuum_filter_life
   - title: Native cards
     path: native
     type: sections

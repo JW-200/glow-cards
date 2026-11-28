@@ -45,3 +45,42 @@ input_number:
     initial: 72
     unit_of_measurement: "%"
     icon: mdi:battery
+  glow_vacuum_sensors_life:
+    name: Vacuum sensors remaining
+    min: 0
+    max: 100
+    step: 1
+    initial: 75
+    unit_of_measurement: "%"
+    icon: mdi:radar
+  glow_vacuum_filter_life:
+    name: Vacuum filter remaining
+    min: 0
+    max: 100
+    step: 1
+    initial: 0
+    unit_of_measurement: "%"
+    icon: mdi:air-filter
+
+input_select:
+  glow_vacuum_dock_error:
+    name: Vacuum dock state
+    options:
+      - ok
+      - water_empty
+      - waste_water_tank_full
+    initial: water_empty
+    icon: mdi:robot-vacuum
+
+template:
+  - binary_sensor:
+      - name: Glow vacuum water empty
+        unique_id: glow_vacuum_water_empty
+        device_class: problem
+        state: "{{ states('input_select.glow_vacuum_dock_error') in ['water_empty', 'waste_water_tank_full'] }}"
+        icon: mdi:water-alert
+    sensor:
+      - name: Glow vacuum dock error
+        unique_id: glow_vacuum_dock_error
+        state: "{{ states('input_select.glow_vacuum_dock_error') }}"
+        icon: mdi:alert-circle-outline

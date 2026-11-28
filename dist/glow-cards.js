@@ -222,7 +222,7 @@
 
   // Icons shared by optional vacuum dock and consumable indicators.
   Object.assign(ICONS, {
-    vacuum: 'mdi:robot-vacuum', cleanWater: 'mdi:water-check', dirtyWater: 'mdi:water-alert',
+    vacuum: 'mdi:robot-vacuum', water: 'mdi:water',
     sensors: 'mdi:radar', mainBrush: 'mdi:brush-variant', sideBrush: 'mdi:brush',
     filter: 'mdi:air-filter', strainer: 'mdi:filter-variant', mopBrush: 'mdi:brush', reset: 'mdi:restart',
   });
@@ -650,6 +650,7 @@
 
       const card = this.shadowRoot.querySelector('.card');
       const slider = this.shadowRoot.querySelector('input[type=range]');
+      const sliderWrap = this.shadowRoot.querySelector('.slider-wrap');
       this._els = {
         card,
         slider,
@@ -679,14 +680,68 @@
         stopSliderFeedback();
       };
 
-      slider.addEventListener('pointerdown', () => {
+      // Handle pointer gestures on the wrapper so a native range cannot jump
+      // on touch-down before the browser decides that the user is scrolling.
+      // The input still handles keyboard and assistive-technology changes.
+      let gesture = null;
+      const previewPointer = (event) => {
+        const bounds = slider.getBoundingClientRect();
+        const thumbWidth = 18;
+        const value = clamp(Math.round((event.clientX - bounds.left - thumbWidth / 2)
+          / Math.max(1, bounds.width - thumbWidth) * 100), 0, 100);
+        this._editing = true;
         startSliderFeedback();
-      });
+        this.paint(value);
+        card.classList.toggle('active', value > 0);
+      };
 
-      slider.addEventListener('pointerup', () => {
+      const finishGesture = (event, canceled = false) => {
+        if (!gesture || event.pointerId !== gesture.id) return;
+        const shouldCommit = gesture.dragging && !canceled && !slider.disabled;
+        gesture = null;
+        if (sliderWrap.hasPointerCapture(event.pointerId)) {
+          sliderWrap.releasePointerCapture(event.pointerId);
+        }
+        this._editing = false;
         stopSliderFeedback();
         card.classList.remove('control-pressed');
+        if (shouldCommit) this.commit(Number(slider.value));
+        else this.update();
+      };
+
+      sliderWrap.addEventListener('pointerdown', (event) => {
+        if (slider.disabled || gesture || !event.isPrimary || event.button !== 0) return;
+        event.preventDefault();
+        gesture = {
+          id:event.pointerId, x:event.clientX, y:event.clientY,
+          dragging:event.pointerType !== 'touch', scrolling:false,
+        };
+        sliderWrap.setPointerCapture(event.pointerId);
+        if (gesture.dragging) {
+          slider.focus({ preventScroll:true });
+          previewPointer(event);
+        }
       });
+
+      sliderWrap.addEventListener('pointermove', (event) => {
+        if (!gesture || event.pointerId !== gesture.id || gesture.scrolling) return;
+        if (!gesture.dragging) {
+          const dx = Math.abs(event.clientX - gesture.x);
+          const dy = Math.abs(event.clientY - gesture.y);
+          if (Math.max(dx, dy) < 8) return;
+          if (dy >= dx) {
+            gesture.scrolling = true;
+            return;
+          }
+          gesture.dragging = true;
+          slider.focus({ preventScroll:true });
+        }
+        previewPointer(event);
+      });
+
+      sliderWrap.addEventListener('pointerup', (event) => finishGesture(event));
+      sliderWrap.addEventListener('pointercancel', (event) => finishGesture(event, true));
+      sliderWrap.addEventListener('lostpointercapture', (event) => finishGesture(event, true));
 
       slider.addEventListener('focus', () => {
         if (this._editing) startSliderFeedback();
@@ -705,13 +760,6 @@
         this._editing = false;
         commitSliderFeedback();
         this.commit(Number(slider.value));
-      });
-
-      slider.addEventListener('pointercancel', () => {
-        stopSliderFeedback();
-        card.classList.remove('control-pressed');
-        this._editing = false;
-        this.update();
       });
 
       slider.addEventListener('blur', stopSliderFeedback);
@@ -1625,6 +1673,11 @@
   class ReferenceVacuumCard extends ReferenceCardBase {
     setConfig(config) {
       if (!config) throw new Error('Reference Vacuum Card requires a configuration');
+      this._pictureExpanded = false;
+      this._pictureGeneration = (this._pictureGeneration || 0) + 1;
+      this._pictureLoading = false;
+      this._pictureUrl = null;
+      this._pictureError = false;
       this.config = { ...config };
       this.render();
       this.update();
@@ -1635,18 +1688,107 @@
         <div class="card grid-2-row glow vacuum-card">
           <div class="icon-shell"><ha-icon class="main-icon" icon="${ICONS.vacuum}"></ha-icon></div>
           <div class="content"><div class="name"></div><div class="state"></div></div>
+          <button class="vacuum-chevron" type="button" data-control aria-label="Show picture" aria-expanded="false" aria-controls="vacuum-picture"><ha-icon icon="mdi:chevron-right"></ha-icon></button>
           <div class="vacuum-indicators" role="list"></div>
+          <div class="vacuum-picture" id="vacuum-picture" data-control hidden>
+            <img class="vacuum-picture-image" alt="" hidden>
+            <div class="vacuum-picture-status" role="status"></div>
+          </div>
         </div>`;
       attachStyles(this.shadowRoot);
       const card = this.shadowRoot.querySelector('.card');
       this.bindCard(card, () => moreInfo(this, this.config?.entity), () => this.config?.entity);
-      this._els = { card, name:this.shadowRoot.querySelector('.name'), state:this.shadowRoot.querySelector('.state'), indicators:this.shadowRoot.querySelector('.vacuum-indicators') };
+      this._els = {
+        card, name:this.shadowRoot.querySelector('.name'), state:this.shadowRoot.querySelector('.state'),
+        indicators:this.shadowRoot.querySelector('.vacuum-indicators'), toggle:this.shadowRoot.querySelector('.vacuum-chevron'),
+        picture:this.shadowRoot.querySelector('.vacuum-picture'), image:this.shadowRoot.querySelector('.vacuum-picture-image'),
+        pictureStatus:this.shadowRoot.querySelector('.vacuum-picture-status'),
+      };
+      this._els.toggle.addEventListener('click', (event) => {
+        event.stopPropagation();
+        this.togglePicture();
+      });
+      const { image, pictureStatus } = this._els;
+      const generation = this._pictureGeneration;
+      image.addEventListener('load', () => {
+        if (generation !== this._pictureGeneration) return;
+        pictureStatus.hidden = true;
+        this.dispatchEvent(new Event('iron-resize', { bubbles:true, composed:true }));
+      });
+      image.addEventListener('error', () => {
+        if (generation !== this._pictureGeneration) return;
+        this._pictureError = true;
+        this._pictureUrl = null;
+        image.hidden = true;
+        pictureStatus.textContent = 'Unable to load picture.';
+        pictureStatus.hidden = false;
+        this.dispatchEvent(new Event('iron-resize', { bubbles:true, composed:true }));
+      });
+    }
+
+    pictureSource() {
+      const image = this.config?.image;
+      return typeof image === 'string' ? image : image?.media_content_id || '';
+    }
+
+    togglePicture() {
+      if (!this.pictureSource()) return;
+      this._pictureExpanded = !this._pictureExpanded;
+      this._pictureError = false;
+      this.updatePicture();
+      this.dispatchEvent(new Event('iron-resize', { bubbles:true, composed:true }));
+    }
+
+    updatePicture() {
+      const { card, toggle, picture } = this._els || {};
+      if (!picture) return;
+      const configured = Boolean(this.pictureSource());
+      const expanded = configured && Boolean(this._pictureExpanded);
+      toggle.hidden = !configured;
+      toggle.disabled = !configured;
+      toggle.setAttribute('aria-expanded', String(expanded));
+      toggle.setAttribute('aria-label', expanded ? 'Hide picture' : 'Show picture');
+      toggle.title = configured ? (expanded ? 'Hide picture' : 'Show picture') : 'No picture selected';
+      picture.hidden = !expanded;
+      card.classList.toggle('picture-expanded', expanded);
+      if (expanded) this.loadPicture();
+    }
+
+    async loadPicture() {
+      const source = this.pictureSource();
+      if (!source || this._pictureLoading || this._pictureError) return;
+      if (this._pictureUrl && this._pictureExpires > Date.now()) return;
+      if (source.startsWith('media-source://') && !this._hass?.callWS) return;
+      const generation = this._pictureGeneration;
+      const { image, pictureStatus } = this._els;
+      this._pictureLoading = true;
+      image.hidden = true;
+      pictureStatus.hidden = false;
+      pictureStatus.textContent = 'Loading picture…';
+      try {
+        const result = source.startsWith('media-source://')
+          ? await this._hass.callWS({ type:'media_source/resolve_media', media_content_id:source })
+          : { url:source };
+        if (generation !== this._pictureGeneration) return;
+        if (!result.url) throw new Error('No image URL returned');
+        this._pictureUrl = this._hass?.hassUrl ? this._hass.hassUrl(result.url) : result.url;
+        // Home Assistant's signed media URLs are valid for 24 hours.
+        this._pictureExpires = Date.now() + 23 * 60 * 60 * 1000;
+        image.alt = `${this._els.name.textContent || 'Vacuum'} picture`;
+        image.src = this._pictureUrl;
+        image.hidden = false;
+      } catch {
+        if (generation !== this._pictureGeneration) return;
+        this._pictureError = true;
+        pictureStatus.textContent = 'Unable to load picture.';
+      } finally {
+        if (generation === this._pictureGeneration) this._pictureLoading = false;
+      }
     }
 
     indicatorDefinitions() {
       return this._indicatorDefinitions ||= [
-        ['clean_water_entity', 'clean_water', 'Clean water', ICONS.cleanWater],
-        ['dirty_water_entity', 'dirty_water', 'Dirty water', ICONS.dirtyWater],
+        ['water_entity', null, 'Water', ICONS.water],
         ['sensors_entity', 'sensors_reset_entity', 'Sensors', ICONS.sensors],
         ['main_brush_entity', 'main_brush_reset_entity', 'Main brush', ICONS.mainBrush],
         ['side_brush_entity', 'side_brush_reset_entity', 'Side brush', ICONS.sideBrush],
@@ -1656,7 +1798,11 @@
       ];
     }
 
-    resetRequired(entity, resetEntityId) {
+    waterNeedsAttention(entity) {
+      return ['on', 'true', 'water_empty', 'waste_water_tank_full'].includes(String(entity?.state ?? '').trim().toLowerCase());
+    }
+
+    resetRequired(entity) {
       if (!entity) return false;
       const value = String(entity.state ?? '').trim().toLowerCase();
       const numericValue = Number(value);
@@ -1668,27 +1814,36 @@
       const { card, name, state, indicators } = this._els || {};
       if (!card) return;
       const vacuum = this.entity();
-      const configured = this.indicatorDefinitions().filter(([entityField]) => this.config?.[entityField]);
-      // The card and inactive indicators stay teal; glowing indicators use the configurable active color.
-      setAccent(card, [95, 212, 190], configuredColor(this.config, 'secondary_color', [112, 151, 255]));
-      card.style.setProperty('--vacuum-inactive-rgb', '95,212,190');
-      card.style.setProperty('--vacuum-active-rgb', configuredColor(this.config, 'active_color', [255, 145, 138]));
+      const configured = this.indicatorDefinitions()
+        .filter(([entityField]) => this.config?.[entityField])
+        .map(([entityField, resetField, label, icon]) => {
+          const entity = this.entity(this.config[entityField]);
+          const needsReset = entityField === 'water_entity' ? this.waterNeedsAttention(entity) : this.resetRequired(entity);
+          return { entityField, resetField, label, icon, entity, needsReset };
+        });
+      const vacuumState = String(vacuum?.state || '').toLowerCase();
+      const isActive = active(vacuum) || ['cleaning', 'returning', 'error'].includes(vacuumState) || configured.some(indicator => indicator.needsReset);
+      const cardColor = configuredColor(this.config, 'card_color', [95, 212, 190]);
+      const activeIconColor = configuredColor(this.config, 'active_icon_color', configuredColor(this.config, 'active_color', [255, 145, 138]));
+      // Card surfaces keep their base color; active icons have a separate accent.
+      setAccent(card, cardColor, configuredColor(this.config, 'secondary_color', [112, 151, 255]));
+      card.style.setProperty('--vacuum-inactive-rgb', cardColor);
+      card.style.setProperty('--vacuum-active-rgb', activeIconColor);
       name.textContent = this.config?.name || this.config?.friendly_name || vacuum?.attributes?.friendly_name || 'Vacuum';
       state.textContent = vacuum ? this.stateText(vacuum) : `${configured.length} indicator${configured.length === 1 ? '' : 's'}`;
-      card.classList.toggle('active', active(vacuum));
+      card.classList.toggle('active', isActive);
       card.classList.toggle('unavailable', Boolean(vacuum) && !available(vacuum));
+      card.dataset.vacuumState = vacuumState;
       card.setAttribute('aria-label', `${name.textContent}: ${state.textContent}`);
-      indicators.replaceChildren(...configured.map(([entityField, resetField, label, icon]) => {
+      indicators.replaceChildren(...configured.map(({ entityField, resetField, label, icon, entity, needsReset }) => {
         const entityId = this.config[entityField];
-        const resetEntityId = this.config[resetField];
-        const entity = this.entity(entityId);
-        const needsReset = this.resetRequired(entity, resetEntityId);
+        const resetEntityId = resetField ? this.config[resetField] : null;
         const button = document.createElement('button');
         button.type = 'button'; button.className = 'vacuum-indicator'; button.dataset.control = '';
         button.setAttribute('role', 'listitem');
         const value = entity ? this.stateText(entity) : 'Unavailable';
-        button.setAttribute('aria-label', `${label}: ${value}${resetEntityId ? '. Reset' : ''}`);
-        button.title = `${label}: ${value}${resetEntityId ? ' (click to reset)' : ''}`;
+        button.setAttribute('aria-label', `${label}: ${value}${resetEntityId ? '. Double-click to reset' : ''}`);
+        button.title = `${label}: ${value}${resetEntityId ? ' (double-click to reset)' : ''}`;
         button.innerHTML = `<ha-icon icon="${icon}"></ha-icon>${resetEntityId ? `<span class="badge-face reset-mark" aria-hidden="true"><ha-icon icon="${ICONS.reset}"></ha-icon></span>` : ''}`;
         button.classList.toggle('unavailable', !available(entity));
         button.classList.toggle('reset-required', needsReset);
@@ -1720,9 +1875,16 @@
         });
         return button;
       }));
+      this.updatePicture();
     }
 
-    getGridOptions() { return { rows:2, columns:12, min_rows:2, max_rows:2, min_columns:12 }; }
+    getGridOptions() {
+      return this.pictureSource()
+        ? { rows:'auto', columns:12, min_rows:2, min_columns:12 }
+        : { rows:2, columns:12, min_rows:2, max_rows:2, min_columns:12 };
+    }
+
+    getCardSize() { return this._pictureExpanded ? 5 : 2; }
 
     static getStubConfig() { return { name:'Vacuum' }; }
   }
@@ -1826,15 +1988,16 @@
       if (this.kind === 'vacuum') return [
         { name:'entity', selector:{ entity:{ domain:'vacuum' } } },
         { name:'name', selector:{ text:{} } },
-        { name:'clean_water_entity', selector:{ entity:{} } },
-        { name:'dirty_water_entity', selector:{ entity:{} } },
+        { name:'image', selector:{ media:{ accept:['image/*'] } } },
+        { name:'water_entity', selector:{ entity:{ domain:['binary_sensor', 'sensor'] } } },
         { name:'sensors_entity', selector:{ entity:{} } }, { name:'sensors_reset_entity', selector:{ entity:{ domain:'button' } } },
         { name:'main_brush_entity', selector:{ entity:{} } }, { name:'main_brush_reset_entity', selector:{ entity:{ domain:'button' } } },
         { name:'side_brush_entity', selector:{ entity:{} } }, { name:'side_brush_reset_entity', selector:{ entity:{ domain:'button' } } },
         { name:'filter_entity', selector:{ entity:{} } }, { name:'filter_reset_entity', selector:{ entity:{ domain:'button' } } },
         { name:'strainer_entity', selector:{ entity:{} } }, { name:'strainer_reset_entity', selector:{ entity:{ domain:'button' } } },
         { name:'mop_brush_entity', selector:{ entity:{} } }, { name:'mop_brush_reset_entity', selector:{ entity:{ domain:'button' } } },
-        { name:'active_color', selector:{ color_rgb:{} } },
+        { name:'card_color', selector:{ color_rgb:{} } },
+        { name:'active_icon_color', selector:{ color_rgb:{} } },
       ];
       if (this.kind === 'navigation') return [
         { name:'navigation_path', required:true, selector:{ text:{} } },
@@ -1855,7 +2018,7 @@
         this._form.addEventListener('value-changed', (event) => {
           event.stopPropagation();
           const next = { ...this._config, ...event.detail.value };
-          for (const key of ['name','friendly_name','subtitle','subtext','icon','icon_on','icon_off','icon_active','icon_inactive','subicon','icon_heating','icon_cooling','icon_idle','unit','battery_entity','active_template','temperature_step','navigation_path','color','active_color','inactive_color','home_color','zone_color','away_color','unknown_color','heating_color','cooling_color','idle_color','off_color','tap_action','double_tap_action','hold_action', 'clean_water_entity','dirty_water_entity','sensors_entity','sensors_reset_entity','main_brush_entity','main_brush_reset_entity','side_brush_entity','side_brush_reset_entity','filter_entity','filter_reset_entity','strainer_entity','strainer_reset_entity','mop_brush_entity','mop_brush_reset_entity']) {
+          for (const key of ['name','friendly_name','subtitle','subtext','icon','icon_on','icon_off','icon_active','icon_inactive','subicon','icon_heating','icon_cooling','icon_idle','unit','battery_entity','active_template','temperature_step','navigation_path','color','active_color','inactive_color','card_color','active_icon_color','home_color','zone_color','away_color','unknown_color','heating_color','cooling_color','idle_color','off_color','tap_action','double_tap_action','hold_action', 'image','water_entity','sensors_entity','sensors_reset_entity','main_brush_entity','main_brush_reset_entity','side_brush_entity','side_brush_reset_entity','filter_entity','filter_reset_entity','strainer_entity','strainer_reset_entity','mop_brush_entity','mop_brush_reset_entity']) {
             if (next[key] === '' || next[key] == null) delete next[key];
           }
           this._config = next;
@@ -1893,6 +2056,8 @@
         navigation_path:'Navigation path (for example /lovelace/bedroom)',
         color:'Color',
         active_color:'Active / highlight color',
+        card_color:'Default card color',
+        active_icon_color:'Active icon color',
         tap_action:'Single-click action',
         double_tap_action:'Double-click action',
         hold_action:'Long-press action',
@@ -1904,8 +2069,8 @@
         cooling_color:'Cooling color',
         idle_color:'Idle color',
         off_color:'Off color',
-        clean_water_entity:'Clean-water entity',
-        dirty_water_entity:'Dirty-water entity',
+        water_entity:'Water entity (binary sensor or dock error sensor)',
+        image:'Picture (shown when expanded)',
         sensors_entity:'Sensors-life entity', sensors_reset_entity:'Sensors reset button',
         main_brush_entity:'Main-brush-life entity', main_brush_reset_entity:'Main-brush reset button',
         side_brush_entity:'Side-brush-life entity', side_brush_reset_entity:'Side-brush reset button',

@@ -630,6 +630,8 @@
             height:32px;
             display:flex;
             align-items:center;
+            touch-action:pan-y pinch-zoom;
+            cursor:pointer;
           }
 
           :host(:is(reference-brightness-light-card, brightness-light-card)) .track {
@@ -673,6 +675,7 @@
             -webkit-appearance:none;
             background:transparent;
             cursor:pointer;
+            pointer-events:none;
           }
 
           :host(:is(reference-brightness-light-card, brightness-light-card)) input[type=range]::-webkit-slider-runnable-track {
@@ -1880,8 +1883,8 @@
   width:auto !important;
   height:28px !important;
 }
-/* The bottom edge shows the brightness fill; the transparent native input
-   provides a taller drag target and retains keyboard brightness controls. */
+/* The bottom edge shows the brightness fill; the wrapper provides a taller
+   drag target and the transparent input retains keyboard controls. */
 :host(:is(reference-brightness-light-card, brightness-light-card)) .card.grid-2-row .slider-wrap,
 :host(:is(reference-brightness-light-card, brightness-light-card)) .card.grid-2-row input[type=range] {
   height:28px !important;
@@ -1952,12 +1955,12 @@
     padding-right:4px !important;
   }
 
-  :host .card.grid-2-row:is(.light-card, .thermostat-card) > .icon-shell {
+  :host .card.grid-2-row:is(.light-card, .thermostat-card, .vacuum-card) > .icon-shell {
     width:48px !important;
     height:48px !important;
   }
 
-  :host .card.grid-2-row:is(.light-card, .thermostat-card) > .icon-shell ha-icon {
+  :host .card.grid-2-row:is(.light-card, .thermostat-card, .vacuum-card) > .icon-shell ha-icon {
     --mdc-icon-size:23px !important;
     width:23px !important;
     height:23px !important;
@@ -2021,122 +2024,6 @@
   filter:
     drop-shadow(0 1px 2px rgba(0,0,0,.42))
     drop-shadow(0 0 5px rgba(var(--accent-rgb),.62)) !important;
-}
-
-/* Vacuum dock/consumable card. Indicators exist only for configured entities. */
-:host(:is(reference-vacuum-card, vacuum-card)) .card.vacuum-card {
-  grid-template-columns:52px minmax(0,1fr) !important;
-  grid-template-rows:44px 48px !important;
-  align-content:end !important;
-  row-gap:4px !important;
-  padding-bottom:11px !important;
-}
-:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-card > .icon-shell {
-  grid-column:1 !important;
-  grid-row:1 !important;
-  align-self:center !important;
-  justify-self:center !important;
-}
-:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-card > .content {
-  grid-column:2 !important;
-  grid-row:1 !important;
-}
-:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-indicators {
-  grid-column:1 / -1;
-  grid-row:2;
-  align-self:end;
-  display:flex;
-  align-items:center;
-  justify-content:flex-start;
-  gap:4px;
-  min-width:0;
-  overflow:visible;
-  /* Reset badges extend into the card's existing bottom padding. */
-  padding:2px 4px 1px;
-}
-:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-indicator {
-  --indicator-rgb:var(--vacuum-inactive-rgb, var(--accent-rgb));
-  position:relative;
-  /* Let all eight optional indicators fit in a normal section card. */
-  flex:1 1 20px;
-  width:100%;
-  max-width:30px;
-  min-width:20px;
-  height:30px;
-  display:grid;
-  place-items:center;
-  padding:0;
-  overflow:visible;
-  color:rgb(var(--indicator-rgb));
-  background:
-    radial-gradient(circle at 35% 28%,rgba(var(--vacuum-inactive-rgb, var(--accent-rgb)),.12),transparent 38%),
-    linear-gradient(145deg,rgba(24,30,39,.98),rgba(7,11,17,.99));
-  border:1px solid rgba(var(--indicator-rgb),.38);
-  border-radius:8px;
-  corner-shape:superellipse(.25);
-  box-shadow:
-    inset 0 1px 0 rgba(231,251,255,.12),
-    0 2px 5px rgba(0,0,0,.2);
-  transition:border-color .18s ease,box-shadow .18s ease;
-  cursor:pointer;
-}
-:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-indicator > ha-icon:first-child {
-  --mdc-icon-size:16px;
-  width:16px;
-  height:16px;
-  position:relative;
-  z-index:2;
-}
-:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-indicator .reset-mark {
-  position:absolute;
-  right:-4px;
-  bottom:-4px;
-  width:14px;
-  height:14px;
-  min-width:14px;
-  min-height:14px;
-  border-width:1px;
-  z-index:2;
-}
-:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-indicator .reset-mark ha-icon {
-  --mdc-icon-size:9px;
-  width:9px;
-  height:9px;
-  color:inherit;
-  filter:none;
-}
-:host(:is(reference-vacuum-card, vacuum-card)) .card .vacuum-indicator.reset-required {
-  --indicator-rgb:var(--vacuum-active-rgb, var(--accent-rgb));
-  border-color:rgba(var(--indicator-rgb),.85);
-  box-shadow:
-    inset 0 1px 0 rgba(255,239,235,.16),
-    inset 0 0 8px rgba(var(--indicator-rgb),.08),
-    0 0 7px rgba(var(--indicator-rgb),.24),
-    0 2px 5px rgba(0,0,0,.2);
-}
-:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-indicator .reset-mark {
-  /* The reset affordance stays quiet; only an active status icon glows. */
-  color:rgb(var(--indicator-rgb));
-  border-color:rgba(var(--indicator-rgb),.32);
-  background:linear-gradient(145deg,#203039,#0d1b23);
-  box-shadow:inset 0 1px 0 rgba(231,251,255,.1),0 1px 3px rgba(0,0,0,.3);
-}
-@media (hover:hover) {
-  :host(:is(reference-vacuum-card, vacuum-card)) .vacuum-indicator:not(.unavailable):hover {
-    border-color:rgb(var(--indicator-rgb));
-    box-shadow:inset 0 1px 0 rgba(231,251,255,.2),0 0 8px rgba(var(--indicator-rgb),.2);
-  }
-}
-:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-indicator.unavailable { opacity:.42; }
-:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-indicator:focus-visible { outline:2px solid rgb(var(--indicator-rgb)); outline-offset:2px; }
-
-/* Keep the vacuum glyph centered in its full two-row column even when the
-   host's responsive grid rules are active. */
-.card.vacuum-card > .icon-shell {
-  grid-column:1 !important;
-  grid-row:1 !important;
-  align-self:center !important;
-  justify-self:center !important;
 }
 
 /* Shared glass finish. Geometry remains defined by the card-specific layouts. */
@@ -2348,9 +2235,277 @@
   border-radius:8px 11px 11px 8px !important;
   corner-shape:round bevel bevel round;
 }
-:host(:is(reference-vacuum-card, vacuum-card)) .card.vacuum-card .vacuum-indicator {
-  background:
-    linear-gradient(155deg,rgba(231,251,255,.09),transparent 48%),
-    linear-gradient(125deg,rgba(var(--indicator-rgb),.07),transparent 70%),
-    linear-gradient(125deg,rgba(24,38,45,.38),rgba(7,16,22,.5));
+
+/* Vacuum: header and cut-corner controls from download.svg, with shared glass. */
+:host(:is(reference-vacuum-card, vacuum-card)) .card.vacuum-card,
+:host(:is(reference-vacuum-card, vacuum-card)) .card.vacuum-card.active {
+  --vacuum-status-rgb:101,215,177;
+  --vacuum-icon-size:52px;
+  grid-template-columns:var(--vacuum-icon-size) minmax(0,1fr) 28px !important;
+  grid-template-rows:48px 1fr !important;
+  column-gap:14px !important;
+  row-gap:10px !important;
+  align-content:stretch !important;
+  padding:11px 16px !important;
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .card.vacuum-card.active {
+  --vacuum-status-rgb:var(--accent-rgb);
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .card.vacuum-card > .icon-shell,
+:host(:is(reference-vacuum-card, vacuum-card)) .card.vacuum-card.active > .icon-shell {
+  grid-column:1 !important;
+  grid-row:1 !important;
+  align-self:center !important;
+  justify-self:center !important;
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .card.vacuum-card:has(.vacuum-chevron[hidden]) {
+  grid-template-columns:var(--vacuum-icon-size) minmax(0,1fr) !important;
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-card > .content {
+  grid-column:2 !important;
+  grid-row:1 !important;
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-card .name {
+  color:#eff9fa;
+  font-size:18px !important;
+  font-weight:700;
+  letter-spacing:-.25px;
+  text-shadow:none;
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-card .state {
+  position:relative;
+  margin-top:5px !important;
+  padding-left:13px;
+  color:rgb(var(--vacuum-status-rgb));
+  font-size:12px !important;
+  line-height:16px;
+  text-shadow:none;
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-card .state::before {
+  content:'';
+  position:absolute;
+  left:0;
+  top:5px;
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:currentColor;
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-card[data-vacuum-state="error"] {
+  --vacuum-status-rgb:var(--vacuum-active-rgb);
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-card:is([data-vacuum-state="unknown"], [data-vacuum-state="unavailable"]) {
+  --vacuum-status-rgb:113,154,159;
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-chevron {
+  grid-column:3;
+  grid-row:1;
+  z-index:2;
+  display:grid;
+  place-items:center;
+  justify-self:end;
+  width:28px;
+  height:36px;
+  padding:0;
+  border:0;
+  border-radius:6px;
+  color:#719a9f;
+  background:transparent;
+  cursor:pointer;
+  transition:color .18s ease,background .18s ease;
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-chevron[hidden] {
+  display:none !important;
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-card.active .vacuum-chevron {
+  color:rgb(var(--accent-rgb));
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-chevron:focus-visible {
+  outline:2px solid rgb(var(--accent-rgb));
+  outline-offset:2px;
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-chevron ha-icon {
+  --mdc-icon-size:19px;
+  width:19px;
+  height:19px;
+  transition:transform .18s ease;
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-chevron[aria-expanded="true"] ha-icon {
+  transform:rotate(90deg);
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .card.vacuum-card.picture-expanded {
+  height:auto !important;
+  max-height:none !important;
+  grid-template-rows:48px 44px auto !important;
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-picture {
+  position:relative;
+  z-index:2;
+  grid-column:1 / -1;
+  grid-row:3;
+  min-width:0;
+  padding-top:12px;
+  border-top:1px solid rgba(var(--accent-rgb),.25);
+  cursor:default;
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-picture[hidden],
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-picture [hidden] {
+  display:none !important;
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-picture img {
+  display:block;
+  width:100%;
+  height:auto;
+  max-width:100% !important;
+  max-height:320px !important;
+  border-radius:6px;
+  object-fit:contain;
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-picture-status {
+  padding:24px 8px;
+  color:rgb(var(--accent-rgb));
+  font-size:12px;
+  text-align:center;
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-indicators {
+  position:relative;
+  z-index:2;
+  grid-column:1 / -1;
+  grid-row:2;
+  align-self:stretch;
+  display:flex;
+  align-items:flex-end;
+  justify-content:flex-start;
+  gap:clamp(4px,3cqw,13px);
+  min-width:0;
+  padding:10px 5px 2px 0;
+  border-top:1px solid rgba(var(--accent-rgb),.25);
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-indicators:empty {
+  display:none;
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-indicator {
+  --indicator-rgb:var(--vacuum-inactive-rgb);
+  position:relative;
+  flex:0 1 34px;
+  min-width:0;
+  height:32px;
+  display:grid;
+  place-items:center;
+  padding:0;
+  overflow:visible;
+  border:0;
+  border-radius:6px;
+  corner-shape:bevel;
+  color:rgb(var(--indicator-rgb));
+  background:#12272d;
+  box-shadow:none;
+  cursor:pointer;
+  transition:color .18s ease,background .18s ease,filter .18s ease;
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-indicator::before {
+  content:'';
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  border:1px solid rgba(var(--vacuum-inactive-rgb),.4);
+  border-radius:inherit;
+  corner-shape:inherit;
+  transition:border-color .18s ease;
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-indicator > ha-icon {
+  --mdc-icon-size:18px;
+  position:relative;
+  width:18px;
+  height:18px;
+  z-index:1;
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-indicator.reset-required {
+  --indicator-rgb:var(--vacuum-active-rgb);
+  background:linear-gradient(135deg,rgba(var(--indicator-rgb),.12),#12272d);
+  filter:drop-shadow(0 0 4px rgba(var(--indicator-rgb),.15));
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-indicator.reset-required::before {
+  border-color:rgba(var(--indicator-rgb),.8);
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .card.vacuum-card .vacuum-indicator .reset-mark {
+  position:absolute;
+  right:-4px;
+  bottom:-3px;
+  z-index:2;
+  display:grid;
+  place-items:center;
+  width:13px;
+  height:13px;
+  min-width:0;
+  min-height:0;
+  padding:0;
+  border:1px solid rgba(var(--vacuum-inactive-rgb),.55);
+  border-radius:50%;
+  corner-shape:round;
+  color:rgb(var(--vacuum-inactive-rgb)) !important;
+  background:linear-gradient(rgba(var(--vacuum-inactive-rgb),.12),rgba(var(--vacuum-inactive-rgb),.12)),#0d1b23 !important;
+  box-shadow:none !important;
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .card.vacuum-card .vacuum-indicator .reset-mark ha-icon {
+  --mdc-icon-size:9px;
+  width:9px;
+  height:9px;
+  color:inherit !important;
+  filter:none;
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-indicator.unavailable {
+  opacity:.42;
+}
+:host(:is(reference-vacuum-card, vacuum-card)) .vacuum-indicator:focus-visible {
+  outline:2px solid rgb(var(--vacuum-inactive-rgb));
+  outline-offset:3px;
+}
+@media (hover:hover) {
+  :host(:is(reference-vacuum-card, vacuum-card)) .vacuum-chevron:not(:disabled):hover {
+    color:rgb(var(--accent-rgb));
+    background:rgba(var(--accent-rgb),.08);
+  }
+  :host(:is(reference-vacuum-card, vacuum-card)) .vacuum-indicator:not(.unavailable):hover {
+    background:#1b383d;
+  }
+  :host(:is(reference-vacuum-card, vacuum-card)) .vacuum-indicator:not(.unavailable):hover::before {
+    border-color:rgb(var(--indicator-rgb));
+  }
+}
+@container (max-width:260px) {
+  :host(:is(reference-vacuum-card, vacuum-card)) .card.vacuum-card {
+    grid-template-columns:var(--vacuum-icon-size) minmax(0,1fr) 24px !important;
+    column-gap:10px !important;
+    padding-right:10px !important;
+    padding-left:10px !important;
+  }
+  :host(:is(reference-vacuum-card, vacuum-card)) .vacuum-card .name {
+    font-size:16px !important;
+  }
+  :host(:is(reference-vacuum-card, vacuum-card)) .vacuum-indicators {
+    gap:4px;
+  }
+}
+@container (max-width:200px) {
+  :host(:is(reference-vacuum-card, vacuum-card)) .card.vacuum-card {
+    --vacuum-icon-size:48px;
+  }
+  :host(:is(reference-vacuum-card, vacuum-card)) .vacuum-indicator > ha-icon {
+    --mdc-icon-size:14px;
+    width:14px;
+    height:14px;
+  }
+  :host(:is(reference-vacuum-card, vacuum-card)) .vacuum-indicator {
+    height:28px;
+    border-radius:4px;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  :host(:is(reference-vacuum-card, vacuum-card)) .vacuum-indicator,
+  :host(:is(reference-vacuum-card, vacuum-card)) .vacuum-indicator::before,
+  :host(:is(reference-vacuum-card, vacuum-card)) .vacuum-chevron,
+  :host(:is(reference-vacuum-card, vacuum-card)) .vacuum-chevron ha-icon {
+    transition:none;
+  }
 }
