@@ -19,6 +19,8 @@
         await sheet.replace(css);
         return sheet;
       })
+      // The request can fail before the first card attaches its styles.
+      .catch(() => null)
     : null;
 
   const attachStyles = (root) => {
@@ -74,6 +76,7 @@
     }
 
     sharedStylesheet.then((sheet) => {
+      if (!sheet) return fallback();
       if (!root.adoptedStyleSheets.includes(sheet)) {
         root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
       }

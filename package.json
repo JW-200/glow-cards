@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --check dist/glow-cards.js && node --experimental-vm-modules --test dev/live-reload.test.mjs dev/vacuum-card.test.mjs dev/brightness-card.test.mjs"
+    "test": "node --check dist/glow-cards.js && node --experimental-vm-modules --test dev/live-reload.test.mjs dev/vacuum-card.test.mjs dev/brightness-card.test.mjs dev/stylesheet.test.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
